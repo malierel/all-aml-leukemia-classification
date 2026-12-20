@@ -508,3 +508,56 @@ En sık seçilen ayarlar (seçilme sayısı):
 | mile | 1000 | 0,979 ± 0,013 | 0,996 | 200 |
 
 Üretilen dosyalar: `figures/fig20_tum_yontemler.pdf`, `figures/fig21_mlp_kayip.pdf`, `figures/fig20_tum_yontemler_en.pdf`, `figures/fig21_mlp_kayip_en.pdf`
+
+## 17. Hata analizi (nested CV dış kat tahminleri; 3 ana + 2 bonus yöntem × 5 seed = hasta başına 25 tahmin)
+
+Golub: 63 / 72 hasta hiçbir tahminde yanlış değil; 1 hasta 25 tahminin hepsinde yanlış; 3 hasta tahminlerin yarısından fazlasında yanlış.
+
+| Hasta | Set | Gerçek | Hata oranı | ElasticNet-LR | MLP | RandomForest | SVM | TabPFN | Present oranı | Ham medyan | Marj | AML-yüksek gen z | ALL-yüksek gen z |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 66 | test | AML | 1,00 | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 | 0,272 | 73 | 0,49 | -0,14 | -0,44 |
+| 67 | test | ALL | 0,76 | 0,6 | 1,0 | 0,6 | 0,8 | 0,8 | 0,310 | 102 | -0,99 | 0,09 | -0,78 |
+| 17 | train | ALL | 0,64 | 0,8 | 0,8 | 0,0 | 0,8 | 0,8 | 0,324 | 201 | 0,33 | 0,28 | 0,69 |
+| 28 | train | AML | 0,20 | 0,4 | 0,0 | 0,4 | 0,0 | 0,2 | 0,300 | 150 | 1,77 | 0,85 | -0,75 |
+| 12 | train | ALL | 0,16 | 0,2 | 0,4 | 0,0 | 0,2 | 0,0 | 0,240 | 70 | -0,57 | -0,37 | -0,80 |
+| 32 | train | AML | 0,08 | 0,0 | 0,0 | 0,4 | 0,0 | 0,0 | 0,298 | 155 | 1,81 | 0,91 | -0,67 |
+| 38 | train | AML | 0,08 | 0,0 | 0,0 | 0,4 | 0,0 | 0,0 | 0,265 | 133 | 1,77 | 0,79 | -0,99 |
+| 14 | train | ALL | 0,04 | 0,0 | 0,2 | 0,0 | 0,0 | 0,0 | 0,339 | 142 | 0,88 | -0,19 | 0,55 |
+| 61 | test | AML | 0,04 | 0,0 | 0,0 | 0,2 | 0,0 | 0,0 | 0,255 | 117 | 1,13 | 0,31 | -0,69 |
+| tüm ALL (medyan) | | | 0,00 |  |  |  |  |  | 0,295 | 124 | 0,78 | -0,45 | 0,22 |
+| tüm AML (medyan) | | | 0,00 |  |  |  |  |  | 0,269 | 129 | 1,70 | 0,91 | -0,93 |
+
+Marj: EDA'da 38 eğitim hastasından seçilen en iyi 50 Welch geninde, hastanın kendi sınıf ortalamasına korelasyonu − öbür sınıfa korelasyonu (eğitim hastası kendi ortalamasından çıkarıldı). Negatif = öbür sınıfa daha benzer. z değerleri eğitim setinin ortalama/std'siyle.
+
+AML hastaları içinde 66'nın marj yüzdelik sırası: 0,08; marjı negatif hastalar: 2, 10, 12, 25, 67.
+
+Hata oranı ile göstergeler arasında Spearman korelasyonu (72 hasta):
+
+| Gösterge | ρ | p |
+|---|---|---|
+| Present oranı | 0,102 | 0,395 |
+| |log2 medyan − tipik| | 0,142 | 0,233 |
+| Marj | -0,099 | 0,409 |
+
+MILE: 1210 / 1292 hasta hiç yanlış değil; 19 hasta yarıdan fazla yanlış; 5 hasta hep yanlış.
+
+| Alt sınıf | Sınıf | n | Ort. hata oranı | Yarıdan fazla yanlış (hasta) | Fisher p | p (Holm) |
+|---|---|---|---|---|---|---|
+| mature B-ALL with t(8;14) | ALL | 13 | 0,194 | 3 | <0,001 | 0,010 |
+| T-ALL | ALL | 174 | 0,041 | 5 | 0,163 | 1,000 |
+| AML with t(11q23)/MLL | AML | 38 | 0,038 | 1 | 0,435 | 1,000 |
+| AML with normal karyotype + other abnormalities | AML | 351 | 0,022 | 7 | 0,435 | 1,000 |
+| c-ALL/Pre-B-ALL without t(9;22) | ALL | 237 | 0,011 | 2 | 0,553 | 1,000 |
+| AML complex aberrant karyotype | AML | 48 | 0,010 | 0 | 1,000 | 1,000 |
+| c-ALL/Pre-B-ALL with t(9;22) | ALL | 122 | 0,010 | 0 | 0,246 | 1,000 |
+| Pro-B-ALL with t(11q23)/MLL | ALL | 70 | 0,009 | 1 | 1,000 | 1,000 |
+| ALL with hyperdiploid karyotype | ALL | 40 | 0,000 | 0 | 1,000 | 1,000 |
+| ALL with t(12;21) | ALL | 58 | 0,000 | 0 | 1,000 | 1,000 |
+| ALL with t(1;19) | ALL | 36 | 0,000 | 0 | 1,000 | 1,000 |
+| AML with inv(16)/t(16;16) | AML | 28 | 0,000 | 0 | 1,000 | 1,000 |
+| AML with t(15;17) | AML | 37 | 0,000 | 0 | 1,000 | 1,000 |
+| AML with t(8;21) | AML | 40 | 0,000 | 0 | 1,000 | 1,000 |
+
+Doku türüne göre (MILE): bone marrow 0,019 (n=1211); peripheral blood 0,014 (n=81)
+
+Üretilen dosyalar: `figures/fig22_hata_analizi.pdf`, `figures/fig22_hata_analizi_en.pdf`

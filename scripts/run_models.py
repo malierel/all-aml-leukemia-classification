@@ -32,8 +32,12 @@ from src.ablation import (K_CURVE, SELECTORS, VARIANTS, run_k_curve, run_preproc
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
 from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, plot_hparam, plot_importance,
-                             plot_k_curve, plot_learning, plot_loss_curves, plot_roc_pr, plot_transfer)
+                             plot_errors, plot_k_curve, plot_learning, plot_loss_curves, plot_roc_pr,
+                             plot_transfer)
 from src.models import get_models
+from src.error_analysis import (golub_correlations, golub_profile, load_preds, mile_subclass_errors,
+                                 patient_errors)
+from src.load_mile import read_metadata, select_all_aml
 from src.stats_compare import mcnemar_tests, nested_tests
 
 REPORT = ROOT / "reports" / "model_sonuclari.md"
@@ -197,6 +201,57 @@ def section_search(nf, ra):
                                   a.n_train.iloc[0], a.n_test.iloc[0])
         lines.append(f"| {m} | {tr_num((b.balanced_accuracy.values - a.balanced_accuracy.values).mean())} | {p_fmt(pval)} |")
     return lines + [""]
+
+
+def section_errors():
+    """Hata analizi (betimleyici): nested CV dış kat tahminleri, 5 yöntem × 5 seed = hasta başına 25 tahmin."""
+    gp = load_preds("golub")
+    ov, bm = patient_errors(gp)
+    prof = golub_profile()
+    d = prof.join(ov[["err_rate", "n_err"]])
+    d.to_csv(RESULTS / "error_golub_patients.csv")
+    cor = golub_correlations(prof, ov)
+    sub, md_ = mile_subclass_errors(load_preds("mile"), select_all_aml(read_metadata()))
+    sub.to_csv(RESULTS / "error_mile_subclass.csv", index=False)
+    mo, _ = patient_errors(load_preds("mile"))
+    hard = d[d.err_rate > 0].sort_values("err_rate", ascending=False)
+    lines = ["## 17. Hata analizi (nested CV dış kat tahminleri; 3 ana + 2 bonus yöntem × 5 seed = hasta başına 25 tahmin)", "",
+             f"Golub: {int((ov.n_err == 0).sum())} / {len(ov)} hasta hiçbir tahminde yanlış değil; "
+             f"{int((ov.err_rate == 1).sum())} hasta 25 tahminin hepsinde yanlış; "
+             f"{int((ov.err_rate > 0.5).sum())} hasta tahminlerin yarısından fazlasında yanlış.", "",
+             "| Hasta | Set | Gerçek | Hata oranı | " + " | ".join(bm.columns) +
+             " | Present oranı | Ham medyan | Marj | AML-yüksek gen z | ALL-yüksek gen z |",
+             "|---|---|---|---|" + "---|" * len(bm.columns) + "---|---|---|---|---|"]
+    for i, r in hard.iterrows():
+        lines.append(f"| {i} | {r.split} | {'AML' if r.y else 'ALL'} | {tr_num(r.err_rate, 2)} | "
+                     + " | ".join(tr_num(bm.loc[i, m], 1) for m in bm.columns)
+                     + f" | {tr_num(r.present)} | {int(r.median_raw)} | {tr_num(r.margin, 2)} | "
+                     f"{tr_num(r.aml_up_z, 2)} | {tr_num(r.all_up_z, 2)} |")
+    for c in (0, 1):
+        g = d[d.y == c]
+        lines.append(f"| tüm {'AML' if c else 'ALL'} (medyan) | | | {tr_num(g.err_rate.median(), 2)} | "
+                     + " | " * (len(bm.columns) - 1) + f" | {tr_num(g.present.median())} | {int(g.median_raw.median())} | "
+                     f"{tr_num(g.margin.median(), 2)} | {tr_num(g.aml_up_z.median(), 2)} | {tr_num(g.all_up_z.median(), 2)} |")
+    lines += ["", "Marj: EDA'da 38 eğitim hastasından seçilen en iyi 50 Welch geninde, hastanın kendi sınıf ortalamasına "
+              "korelasyonu − öbür sınıfa korelasyonu (eğitim hastası kendi ortalamasından çıkarıldı). Negatif = öbür sınıfa "
+              "daha benzer. z değerleri eğitim setinin ortalama/std'siyle.", "",
+              f"AML hastaları içinde 66'nın marj yüzdelik sırası: {tr_num(d[d.y == 1].margin.rank(pct=True).get(66, float('nan')), 2)}; "
+              f"marjı negatif hastalar: {', '.join(str(i) for i in d.index[d.margin < 0])}.", "",
+              "Hata oranı ile göstergeler arasında Spearman korelasyonu (72 hasta):", "",
+              "| Gösterge | ρ | p |", "|---|---|---|"]
+    lab = {"present": "Present oranı", "scale_dev": "|log2 medyan − tipik|", "margin": "Marj"}
+    lines += [f"| {lab[k]} | {tr_num(r, 3)} | {p_fmt(p)} |" for k, (r, p) in cor.items()]
+    lines += ["", f"MILE: {int((mo.n_err == 0).sum())} / {len(mo)} hasta hiç yanlış değil; "
+              f"{int((mo.err_rate > 0.5).sum())} hasta yarıdan fazla yanlış; {int((mo.err_rate == 1).sum())} hasta hep yanlış.", "",
+              "| Alt sınıf | Sınıf | n | Ort. hata oranı | Yarıdan fazla yanlış (hasta) | Fisher p | p (Holm) |",
+              "|---|---|---|---|---|---|---|"]
+    lines += [f"| {r.subclass} | {r.cancer} | {r.n} | {tr_num(r.err_rate)} | {r.n_hard} | {p_fmt(r.fisher_p)} | {p_fmt(r.p_holm)} |"
+              for r in sub.itertuples()]
+    ts = md_.groupby("tissue").err_rate.agg(["mean", "count"])
+    lines += ["", "Doku türüne göre (MILE): " + "; ".join(f"{k} {tr_num(r['mean'])} (n={int(r['count'])})" for k, r in ts.iterrows()), ""]
+    figs = [plot_errors(bm, ov, sub, "fig22_hata_analizi", lang) for lang in ("tr", "en")]
+    lines += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
+    return lines
 
 
 def section_interpret(lc, stab, n_folds, imp, desc):
@@ -460,6 +515,8 @@ def main():
         figs += [plot_all_methods_box(pd.concat([nf, bn]), pd.concat([mf, bm]), "fig20_tum_yontemler", lang),
                  plot_loss_curves(lcg, lcm, "fig21_mlp_kayip", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
+
+    md += section_errors()
 
     REPORT.write_text("\n".join(md), encoding="utf-8")
     print(f"Yazıldı: {REPORT}")

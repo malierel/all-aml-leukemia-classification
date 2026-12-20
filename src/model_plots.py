@@ -323,3 +323,52 @@ def plot_loss_curves(lc_g, lc_m, base, lang="tr"):
     axes[0].legend(frameon=False, fontsize=5.5, loc="upper right")
     fig.tight_layout()
     return save_fig(fig, _name(base, lang))
+
+
+# ---- Hata analizi şekli ----
+T["tr"].update({"err_rate": "Hata oranı", "patient": "Hasta no", "err_a": "(a) Golub: en zor hastalar",
+                "err_b": "(b) MILE: alt sınıfa göre hata"})
+T["en"].update({"err_rate": "Error rate", "patient": "Patient no.", "err_a": "(a) Golub: hardest patients",
+                "err_b": "(b) MILE: error by subclass"})
+
+# MILE alt sınıf adları dar sütuna sığmıyor; kısaltıyoruz (iki dilde de aynı, tıbbi kısaltmalar)
+SUBCLASS_SHORT = {
+    "mature B-ALL with t(8;14)": "mature B-ALL t(8;14)", "T-ALL": "T-ALL",
+    "AML with t(11q23)/MLL": "AML t(11q23)/MLL",
+    "AML with normal karyotype + other abnormalities": "AML NK + other",
+    "c-ALL/Pre-B-ALL without t(9;22)": "c/pre-B-ALL",
+    "AML complex aberrant karyotype": "AML complex",
+    "c-ALL/Pre-B-ALL with t(9;22)": "c/pre-B-ALL t(9;22)",
+    "Pro-B-ALL with t(11q23)/MLL": "pro-B-ALL MLL",
+    "ALL with hyperdiploid karyotype": "ALL hyperdiploid", "ALL with t(12;21)": "ALL t(12;21)",
+    "ALL with t(1;19)": "ALL t(1;19)", "AML with inv(16)/t(16;16)": "AML inv(16)",
+    "AML with t(15;17)": "AML t(15;17)", "AML with t(8;21)": "AML t(8;21)"}
+
+
+def plot_errors(by_method, overall, sub, base, lang="tr", top=9):
+    """(a) Golub'da en az bir kez yanlış sınıflanan hastalar, yöntem başına hata oranı (5 seed).
+    (b) MILE'da tanı alt sınıfına göre ortalama hata oranı (5 yöntem × 5 seed)."""
+    from src.config import CLASS_COLORS
+    t = T[lang]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(FIG_WIDTH, 2.3), gridspec_kw={"width_ratios": [0.9, 1.1]})
+    ids = overall.sort_values("err_rate", ascending=False).index[:top]
+    methods = list(by_method.columns)
+    # Isı haritası: satır = hasta, sütun = yöntem, hücre = 5 seed'de yanlış sınıflanma oranı.
+    # Çubuk grafikte 9 hasta × 5 yöntem üst üste biniyordu; tabloya benzeyen bu düzen dar sütunda okunuyor
+    M = by_method.loc[ids, methods].values
+    a1.imshow(M, cmap="Greys", vmin=0, vmax=1, aspect="auto")
+    for (r, c), v in np.ndenumerate(M):
+        a1.text(c, r, _dec(v, lang, 1), ha="center", va="center", fontsize=4.5,
+                color="white" if v > 0.5 else "black")
+    a1.set_xticks(range(len(methods))); a1.set_xticklabels([t["short"][m] for m in methods], fontsize=4.5, rotation=45)
+    a1.set_yticks(range(len(ids)))
+    a1.set_yticklabels([f"{i} ({'AML' if overall.loc[i, 'y_true'] else 'ALL'})" for i in ids], fontsize=5)
+    for lab in a1.get_yticklabels():
+        lab.set_color(CLASS_COLORS["AML" if "AML" in lab.get_text() else "ALL"])
+    a1.set_title(t["err_a"], fontsize=6.5)
+    s = sub.sort_values("err_rate")
+    a2.barh(range(len(s)), s.err_rate, color=[CLASS_COLORS[c] for c in s.cancer], lw=0)
+    a2.set_yticks(range(len(s))); a2.set_yticklabels([SUBCLASS_SHORT.get(x, x) for x in s.subclass], fontsize=4.5)
+    a2.set_xlabel(t["err_rate"]); a2.set_title(t["err_b"], fontsize=6.5); a2.grid(axis="x", alpha=0.3)
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
