@@ -15,7 +15,7 @@ import warnings
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, ParameterGrid, RandomizedSearchCV, StratifiedKFold
 
 from src.config import SEEDS
 from src.metrics import compute_metrics, continuous_score
@@ -39,13 +39,18 @@ def pick_best(cv_results):
     return int(order[0])
 
 
-def _search(clf, grid, seed, dataset, n_jobs=-1, pipe_kwargs=None):
+def _search(clf, grid, seed, dataset, n_jobs=-1, pipe_kwargs=None, random_space=None):
     """İç döngü: aynı seed'le karıştırılmış 5 katlı tabakalı CV üzerinde ızgara araması.
-    pipe_kwargs ablasyon için: ör. {"scale": False} ölçeklemeyi kapatıyor."""
+    pipe_kwargs ablasyon için: ör. {"scale": False} ölçeklemeyi kapatıyor.
+    random_space verilirse Grid yerine Randomized Search yapılıyor; aday sayısı (bütçe) ızgarayla aynı,
+    böylece iki arama yöntemi eşit hesaplama maliyetinde karşılaştırılıyor."""
     inner = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
-    return GridSearchCV(build_pipeline(clf, dataset=dataset, **(pipe_kwargs or {})), grid, cv=inner,
-                        scoring={"bacc": "balanced_accuracy", "auc": "roc_auc"},
-                        n_jobs=n_jobs, refit=pick_best)
+    pipe = build_pipeline(clf, dataset=dataset, **(pipe_kwargs or {}))
+    scoring = {"bacc": "balanced_accuracy", "auc": "roc_auc"}
+    if random_space is not None:
+        return RandomizedSearchCV(pipe, random_space, n_iter=len(ParameterGrid(grid)), cv=inner,
+                                  scoring=scoring, n_jobs=n_jobs, refit=pick_best, random_state=seed)
+    return GridSearchCV(pipe, grid, cv=inner, scoring=scoring, n_jobs=n_jobs, refit=pick_best)
 
 
 def _fit(gs, X, y):
@@ -108,7 +113,7 @@ def fix_k_in_grid(grid, k):
 
 
 def run_nested_cv(X, y, ids, dataset="golub", seeds=SEEDS, n_outer=5, pipe_kwargs=None, fix_k=None,
-                  verbose=True, models_fn=get_models, n_jobs=-1):
+                  verbose=True, models_fn=get_models, n_jobs=-1, random_spaces=None):
     """(b) Nested CV. Dış katlar seed başına bir kez oluşturuluyor ve üç yöntemde AYNI katlar kullanılıyor;
     böylece yöntemleri kat kat eşleştirip istatistiksel olarak karşılaştırabiliyoruz.
     Ablasyonlarda da aynı fonksiyonu kullanıyoruz: pipe_kwargs bir ön işleme adımını kapatıyor,
@@ -122,7 +127,8 @@ def run_nested_cv(X, y, ids, dataset="golub", seeds=SEEDS, n_outer=5, pipe_kwarg
             for name, (clf, grid) in models_fn(seed).items():
                 if fix_k is not None:
                     grid = fix_k_in_grid(grid, fix_k)
-                gs = _search(clf, grid, seed, dataset, n_jobs=n_jobs, pipe_kwargs=pipe_kwargs)
+                gs = _search(clf, grid, seed, dataset, n_jobs=n_jobs, pipe_kwargs=pipe_kwargs,
+                             random_space=None if random_spaces is None else random_spaces[name])
                 elapsed, n_warn = _fit(gs, X[tr], y[tr])
                 y_pred, y_score = gs.predict(X[te]), continuous_score(gs, X[te])
                 folds.append({"method": name, "seed": seed, "fold": f,

@@ -64,3 +64,26 @@ def get_models(seed=SEED):
             },
         ),
     }
+
+
+# ---- Randomized Search için sürekli arama uzayları (yönerge 6.4: arama yöntemleri denenmeli) ----
+# Grid'de C gibi ayarlara yalnızca 4-5 sabit değer verebiliyoruz. Randomized Search ise aynı bütçeyle
+# (aynı sayıda aday) değerleri sürekli bir dağılımdan çekiyor, yani aralığın arasını da deneyebiliyor.
+# Bergstra & Bengio (2012): ayarlardan yalnızca birkaçı önemliyse rastgele arama daha verimli.
+# k için ızgaradan daha geniş bir liste veriyoruz (5 ... 500); 500, TabPFN'in de sınırı.
+K_RANDOM = [5, 10, 20, 50, 100, 200, 500]
+
+
+def get_random_spaces():
+    """Her yöntem için Randomized Search dağılımları. loguniform: 0,01 ile 100 arasını logaritmik
+    ölçekte eşit olasılıkla tarıyor (C'nin etkisi çarpımsal olduğu için)."""
+    from scipy.stats import loguniform, randint, uniform
+    return {
+        "ElasticNet-LR": {"select__k": K_RANDOM, "clf__C": loguniform(1e-2, 1e2),
+                          "clf__l1_ratio": uniform(0.05, 0.9)},
+        "SVM": [{"select__k": K_RANDOM, "clf__kernel": ["linear"], "clf__C": loguniform(1e-3, 1e1)},
+                {"select__k": K_RANDOM, "clf__kernel": ["rbf"], "clf__C": loguniform(1e-1, 1e2),
+                 "clf__gamma": loguniform(1e-4, 1e0)}],
+        "RandomForest": {"select__k": K_RANDOM, "clf__max_features": uniform(0.02, 0.48),
+                         "clf__min_samples_leaf": randint(1, 6)},
+    }

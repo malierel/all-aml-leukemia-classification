@@ -189,6 +189,25 @@ Welch ile her alternatif arasında düzeltmeli eşleştirilmiş t-testi (BalAcc,
 | RandomForest | L1 (gömülü) | -0,002 | 0,938 |
 | RandomForest | PCA | -0,103 | 0,205 |
 
+## 9c. Ablasyon: hiperparametre arama yöntemi (nested CV, 25 dış kat)
+
+Randomized Search, Grid ile aynı aday sayısını (LR 45, SVM 51, RF 12) sürekli dağılımlardan çekiyor (C ve gamma log-düzgün, l1_ratio ve max_features düzgün, k ∈ {5, 10, 20, 50, 100, 200, 500}).
+
+| Yöntem | Arama | BalAcc | AUC | Ort. süre (s) | En sık seçilen k |
+|---|---|---|---|---|---|
+| ElasticNet-LR | Grid | 0,955 ± 0,062 | 0,991 ± 0,014 | 3,3 | 10 (12/25) |
+| ElasticNet-LR | Randomized | 0,958 ± 0,047 | 0,993 ± 0,012 | 5,1 | 5 (7/25) |
+| SVM | Grid | 0,961 ± 0,039 | 0,995 ± 0,011 | 1,5 | 200 (13/25) |
+| SVM | Randomized | 0,961 ± 0,047 | 0,993 ± 0,012 | 1,5 | 5 (7/25) |
+| RandomForest | Grid | 0,945 ± 0,073 | 0,992 ± 0,020 | 3,3 | 10 (9/25) |
+| RandomForest | Randomized | 0,947 ± 0,066 | 0,996 ± 0,011 | 3,3 | 100 (6/25) |
+
+| Yöntem | Ort. fark BalAcc (Randomized − Grid) | Düzeltmeli t p |
+|---|---|---|
+| ElasticNet-LR | 0,004 | 0,834 |
+| SVM | 0,000 | 1,000 |
+| RandomForest | 0,002 | 0,926 |
+
 ## 10. Öğrenme eğrileri
 
 Model en sık seçilen ayarla sabit; 5 katlı CV × 5 seed, dengeli doğruluk (`src/interpret.py`).

@@ -27,7 +27,8 @@ from src.leakage_check import fit_only_on_train_test, random_label_test
 from src.load_golub import load_all
 from src.model_report import (chosen_params, confusion_totals, fixed_summary, md_table, nested_summary,
                               tr_num)
-from src.ablation import K_CURVE, SELECTORS, VARIANTS, run_k_curve, run_preproc_ablation, run_selector_ablation
+from src.ablation import (K_CURVE, SELECTORS, VARIANTS, run_k_curve, run_preproc_ablation, run_search_ablation,
+                          run_selector_ablation)
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
 from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, plot_hparam, plot_importance,
@@ -174,6 +175,27 @@ def section_selector(nf, sa):
             t, pval = corrected_ttest(b.balanced_accuracy.values, a.balanced_accuracy.values,
                                       a.n_train.iloc[0], a.n_test.iloc[0])
             lines.append(f"| {m} | {v} | {tr_num((b.balanced_accuracy.values - a.balanced_accuracy.values).mean())} | {p_fmt(pval)} |")
+    return lines + [""]
+
+
+def section_search(nf, ra):
+    """Arama yöntemi: Grid (ana deney) vs Randomized (aynı bütçe, sürekli uzay)."""
+    lines = ["## 9c. Ablasyon: hiperparametre arama yöntemi (nested CV, 25 dış kat)", "",
+             "Randomized Search, Grid ile aynı aday sayısını (LR 45, SVM 51, RF 12) sürekli dağılımlardan çekiyor "
+             "(C ve gamma log-düzgün, l1_ratio ve max_features düzgün, k ∈ {5, 10, 20, 50, 100, 200, 500}).", "",
+             "| Yöntem | Arama | BalAcc | AUC | Ort. süre (s) | En sık seçilen k |", "|---|---|---|---|---|---|"]
+    for m in nf.method.unique():
+        for lab, f in [("Grid", nf[nf.method == m]), ("Randomized", ra[ra.method == m])]:
+            ks = f.best_params.str.extract(r"'select__k': (\d+)")[0].value_counts()
+            lines.append(f"| {m} | {lab} | {ms(f.balanced_accuracy)} | {ms(f.roc_auc)} | "
+                         f"{tr_num(f.fit_time_s.mean(), 1)} | {ks.index[0]} ({ks.iloc[0]}/{len(f)}) |")
+    lines += ["", "| Yöntem | Ort. fark BalAcc (Randomized − Grid) | Düzeltmeli t p |", "|---|---|---|"]
+    for m in nf.method.unique():
+        a = nf[nf.method == m].sort_values(["seed", "fold"])
+        b = ra[ra.method == m].sort_values(["seed", "fold"])
+        _, pval = corrected_ttest(b.balanced_accuracy.values, a.balanced_accuracy.values,
+                                  a.n_train.iloc[0], a.n_test.iloc[0])
+        lines.append(f"| {m} | {tr_num((b.balanced_accuracy.values - a.balanced_accuracy.values).mean())} | {p_fmt(pval)} |")
     return lines + [""]
 
 
@@ -336,6 +358,8 @@ def main():
     md += section_ablation(nf, ab, kc)
     sa = cached_df("golub_ablation_selector", lambda: run_selector_ablation(Xv, yv, ids))
     md += section_selector(nf, sa)
+    ra = cached_df("golub_ablation_search", lambda: run_search_ablation(Xv, yv, ids))
+    md += section_search(nf, ra)
 
     ni = pd.read_csv(RESULTS / "golub_nested_inner.csv")
     lc = cached_df("golub_learning_curves", lambda: run_learning_curves(Xv, yv, nf))

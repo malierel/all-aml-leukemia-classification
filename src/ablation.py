@@ -50,3 +50,11 @@ def run_preproc_ablation(X, y, ids):
         out.append(folds.assign(variant=name))
         print(f"  [ablasyon] {name} bitti", flush=True)
     return pd.concat(out, ignore_index=True)
+
+
+def run_search_ablation(X, y, ids):
+    """Grid yerine Randomized Search: aynı dış katlar, aynı aday sayısı, sürekli arama uzayı."""
+    from src.models import get_random_spaces
+    folds, _, _ = run_nested_cv(X, y, ids, random_spaces=get_random_spaces(), verbose=False)
+    print("  [arama] Randomized bitti", flush=True)
+    return folds.assign(search="Randomized")
