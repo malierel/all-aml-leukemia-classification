@@ -561,3 +561,85 @@ MILE: 1210 / 1292 hasta hiç yanlış değil; 19 hasta yarıdan fazla yanlış; 
 Doku türüne göre (MILE): bone marrow 0,019 (n=1211); peripheral blood 0,014 (n=81)
 
 Üretilen dosyalar: `figures/fig22_hata_analizi.pdf`, `figures/fig22_hata_analizi_en.pdf`
+
+## 18. Taban çizgileri (baseline)
+
+DT-modül: ders modülündeki gibi ham değerler + varsayılan karar ağacı (ön işleme, gen seçimi, ayar yok). DT-pipeline: aynı ağaç bizim pipeline'ımızda, iç döngüde k, max_depth ∈ {1, 2, 3, sınırsız}, min_samples_leaf ∈ {1, 3} aranıyor. Golub-WV: Golub ve ark. (1999) SNR ile 50 gen + ağırlıklı oylama (kırpma+log2+filtre+ölçekleme sonrası; genler eğitim katından seçiliyor).
+
+### 18a. Golub 38/34
+
+38'de seçim, 34'te tek ölçüm; 5 seed.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| DT-modül | 0,912 ± 0,000 [0,82–1,00] | 0,914 ± 0,000 [0,81–1,00] | 0,867 ± 0,000 [0,67–1,00] | 0,929 ± 0,000 [0,75–1,00] | 0,900 ± 0,000 [0,76–1,00] | 0,897 ± 0,000 [0,75–1,00] | 0,914 ± 0,000 [0,81–1,00] |
+| DT-pipeline | 0,912 ± 0,000 [0,82–1,00] | 0,914 ± 0,000 [0,81–1,00] | 0,867 ± 0,000 [0,67–1,00] | 0,929 ± 0,000 [0,75–1,00] | 0,900 ± 0,000 [0,76–1,00] | 0,897 ± 0,000 [0,75–1,00] | 0,914 ± 0,000 [0,81–1,00] |
+| Golub-WV | 0,941 ± 0,000 [0,85–1,00] | 0,939 ± 0,000 [0,84–1,00] | 0,929 ± 0,000 [0,77–1,00] | 0,929 ± 0,000 [0,75–1,00] | 0,950 ± 0,000 [0,83–1,00] | 0,929 ± 0,000 [0,80–1,00] | 0,996 ± 0,000 [0,98–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| DT-modül | 90 | 10 | 5 | 65 |
+| DT-pipeline | 90 | 10 | 5 | 65 |
+| Golub-WV | 95 | 5 | 5 | 65 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- DT-modül: {"{'select__k': 'all'}": 5}
+- DT-pipeline: {"{'clf__max_depth': 1, 'clf__min_samples_leaf': 1, 'select__k': 200}": 3, "{'clf__max_depth': 1, 'clf__min_samples_leaf': 1, 'select__k': 50}": 1, "{'clf__max_depth': 1, 'clf__min_samples_leaf': 1, 'select__k': 10}": 1}
+- Golub-WV: {"{'select__k': 'all'}": 5}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| DT-modül | 1,3 | 0 / 5 |
+| DT-pipeline | 0,6 | 0 / 5 |
+| Golub-WV | 0,2 | 0 / 5 |
+
+### 18b. Golub nested CV
+
+25 dış kat; ana yöntemlerle aynı katlar.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| DT-modül | 0,841 ± 0,087 [0,74–0,94] | 0,826 ± 0,097 [0,72–0,93] | 0,789 ± 0,153 [0,62–0,96] | 0,776 ± 0,167 [0,59–0,96] | 0,875 ± 0,099 [0,77–0,98] | 0,770 ± 0,127 [0,63–0,91] | 0,826 ± 0,097 [0,72–0,93] |
+| DT-pipeline | 0,877 ± 0,099 [0,77–0,99] | 0,866 ± 0,102 [0,75–0,98] | 0,847 ± 0,162 [0,67–1,00] | 0,832 ± 0,149 [0,67–1,00] | 0,900 ± 0,119 [0,77–1,00] | 0,827 ± 0,131 [0,68–0,97] | 0,873 ± 0,098 [0,76–0,98] |
+| Golub-WV | 0,955 ± 0,045 [0,90–1,00] | 0,956 ± 0,049 [0,90–1,00] | 0,924 ± 0,088 [0,83–1,00] | 0,960 ± 0,082 [0,87–1,00] | 0,952 ± 0,055 [0,89–1,00] | 0,938 ± 0,063 [0,87–1,00] | 0,998 ± 0,006 [0,99–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| DT-modül | 206 | 29 | 28 | 97 |
+| DT-pipeline | 212 | 23 | 21 | 104 |
+| Golub-WV | 224 | 11 | 5 | 120 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- DT-modül: {"{'select__k': 'all'}": 25}
+- DT-pipeline: {"{'clf__max_depth': 2, 'clf__min_samples_leaf': 1, 'select__k': 10}": 11, "{'clf__max_depth': 1, 'clf__min_samples_leaf': 1, 'select__k': 10}": 4, "{'clf__max_depth': 2, 'clf__min_samples_leaf': 1, 'select__k': 50}": 4}
+- Golub-WV: {"{'select__k': 'all'}": 25}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| DT-modül | 0,3 | 0 / 25 |
+| DT-pipeline | 0,8 | 0 / 25 |
+| Golub-WV | 0,2 | 0 / 25 |
+
+### 18c. Taban çizgileri vs ana yöntemler (aynı 25 kat)
+
+| Taban (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |
+|---|---|---|---|---|
+| DT-modül | ElasticNet-LR | -0,129 | -2,62 | 0,105 |
+| DT-modül | SVM | -0,135 | -2,84 | 0,081 |
+| DT-modül | RandomForest | -0,120 | -2,71 | 0,098 |
+| DT-pipeline | ElasticNet-LR | -0,088 | -2,16 | 0,217 |
+| DT-pipeline | SVM | -0,094 | -2,22 | 0,217 |
+| DT-pipeline | RandomForest | -0,079 | -2,00 | 0,229 |
+| Golub-WV | ElasticNet-LR | 0,002 | 0,08 | 1,000 |
+| Golub-WV | SVM | -0,004 | -0,37 | 1,000 |
+| Golub-WV | RandomForest | 0,011 | 0,36 | 1,000 |
+
+### 18d. Golub-WV tahmin gücü (38/34, deterministik)
+
+PS ≥ 0,3 (kesin) tahmin: 30 / 34; bunların doğru olanı: 30. Belirsiz (PS < 0,3) 4 hastanın doğru olanı: 2. Golub ve ark. (1999): 29 / 34 kesin, hepsi doğru.

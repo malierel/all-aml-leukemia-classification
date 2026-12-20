@@ -84,7 +84,8 @@ def _best_inner(gs):
     return {"inner_bacc": gs.cv_results_["mean_test_bacc"][i], "inner_auc": gs.cv_results_["mean_test_auc"][i]}
 
 
-def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS, models_fn=get_models, n_jobs=-1):
+def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS, models_fn=get_models, n_jobs=-1,
+                    pipe_kwargs=None):
     """(a) 38/34 protokolü. Her seed iç CV'nin karıştırmasını ve modelin rastgeleliğini değiştiriyor;
     test seti hiçbir seçimde kullanılmıyor, sadece seçilmiş son modeli ölçüyor."""
     Xtr, ytr, Xte, yte = X[is_train], y[is_train], X[~is_train], y[~is_train]
@@ -92,7 +93,7 @@ def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS, models_fn
     for name in models_fn():
         for seed in seeds:
             clf, grid = models_fn(seed)[name]
-            gs = _search(clf, grid, seed, dataset, n_jobs=n_jobs)
+            gs = _search(clf, grid, seed, dataset, n_jobs=n_jobs, pipe_kwargs=pipe_kwargs)
             elapsed, n_warn = _fit(gs, Xtr, ytr)
             y_pred, y_score = gs.predict(Xte), continuous_score(gs, Xte)
             folds.append({"method": name, "seed": seed, **compute_metrics(yte, y_pred, y_score),

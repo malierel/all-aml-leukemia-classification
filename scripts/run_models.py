@@ -35,6 +35,8 @@ from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, 
                              plot_errors, plot_k_curve, plot_learning, plot_loss_curves, plot_roc_pr,
                              plot_transfer)
 from src.models import get_models
+from src.baselines import MODULE_PIPE, get_baselines, get_module_baseline
+from src.pipeline import build_pipeline
 from src.error_analysis import (golub_correlations, golub_profile, load_preds, mile_subclass_errors,
                                  patient_errors)
 from src.load_mile import read_metadata, select_all_aml
@@ -254,6 +256,41 @@ def section_errors():
     return lines
 
 
+def section_baselines(Xv, yv, ids, is_train, nf):
+    """Taban çizgileri: modüldeki karar ağacı, pipeline içindeki karar ağacı, Golub (1999) ağırlıklı oylama."""
+    def both(fn_models, kw):
+        f, p, _ = run_fixed_split(Xv, yv, is_train, ids, models_fn=fn_models, pipe_kwargs=kw)
+        n, npr, _ = run_nested_cv(Xv, yv, ids, models_fn=fn_models, pipe_kwargs=kw, verbose=False)
+        return f, p, n, npr
+    parts = [both(get_module_baseline, MODULE_PIPE), both(get_baselines, None)]
+    bf = pd.concat([x[0] for x in parts]); bfp = pd.concat([x[1] for x in parts])
+    bn = pd.concat([x[2] for x in parts]); bnp = pd.concat([x[3] for x in parts])
+    return bf, bfp, bn, bnp
+
+
+def section_baselines_md(bf, bfp, bn, nf, Xv, yv, is_train):
+    lines = ["## 18. Taban çizgileri (baseline)", "",
+             "DT-modül: ders modülündeki gibi ham değerler + varsayılan karar ağacı (ön işleme, gen seçimi, ayar yok). "
+             "DT-pipeline: aynı ağaç bizim pipeline'ımızda, iç döngüde k, max_depth ∈ {1, 2, 3, sınırsız}, "
+             "min_samples_leaf ∈ {1, 3} aranıyor. Golub-WV: Golub ve ark. (1999) SNR ile 50 gen + ağırlıklı oylama "
+             "(kırpma+log2+filtre+ölçekleme sonrası; genler eğitim katından seçiliyor).", ""]
+    lines += section_results("### 18a. Golub 38/34", fixed_summary(bf, bfp), bf, "38'de seçim, 34'te tek ölçüm; 5 seed.")
+    lines += section_results("### 18b. Golub nested CV", nested_summary(bn), bn, "25 dış kat; ana yöntemlerle aynı katlar.")
+    lines += bonus_vs_main(nf, bn, "### 18c. Taban çizgileri vs ana yöntemler (aynı 25 kat)", label="Taban")
+    # Golub'un "tahmin gücü" (PS) ölçütü: 38'de eğit, 34'te PS >= 0,3 olan tahminler "kesin"
+    clf, _ = get_baselines(0)["Golub-WV"]
+    pipe = build_pipeline(clf, k="all").fit(Xv[is_train], yv[is_train])
+    Xte, yte = Xv[~is_train], yv[~is_train]
+    ps = pipe.named_steps["clf"].prediction_strength(pipe[:-1].transform(Xte))
+    pred = pipe.predict(Xte)
+    conf = ps >= 0.3
+    lines += ["### 18d. Golub-WV tahmin gücü (38/34, deterministik)", "",
+              f"PS ≥ 0,3 (kesin) tahmin: {int(conf.sum())} / {len(ps)}; bunların doğru olanı: "
+              f"{int((pred[conf] == yte[conf]).sum())}. Belirsiz (PS < 0,3) {int((~conf).sum())} hastanın doğru olanı: "
+              f"{int((pred[~conf] == yte[~conf]).sum())}. Golub ve ark. (1999): 29 / 34 kesin, hepsi doğru.", ""]
+    return lines
+
+
 def section_interpret(lc, stab, n_folds, imp, desc):
     lines = ["## 10. Öğrenme eğrileri", "",
              "Model en sık seçilen ayarla sabit; 5 katlı CV × 5 seed, dengeli doğruluk (`src/interpret.py`).", "",
@@ -321,7 +358,7 @@ def section_transfer(tf, tp):
     return lines
 
 
-def bonus_vs_main(main, bonus, title):
+def bonus_vs_main(main, bonus, title, label="Bonus"):
     """Her bonus modeli her ana yöntemle aynı 25 dış katta karşılaştır (düzeltmeli t, Holm)."""
     rows = []
     for b in bonus.method.unique():
@@ -334,7 +371,7 @@ def bonus_vs_main(main, bonus, title):
             rows.append((b, m, (A.balanced_accuracy.values - B.balanced_accuracy.values).mean(), t, p))
     df = pd.DataFrame(rows, columns=["A", "B", "diff", "t", "p"])
     df["p_holm"] = multipletests(df.p, method="holm")[1]
-    lines = [title, "", "| Bonus (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |",
+    lines = [title, "", f"| {label} (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |",
              "|---|---|---|---|---|"]
     lines += [f"| {r.A} | {r.B} | {tr_num(r.diff)} | {tr_num(r.t, 2)} | {p_fmt(r.p_holm)} |" for r in df.itertuples()]
     return lines + [""]
@@ -517,6 +554,22 @@ def main():
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
     md += section_errors()
+
+    def _bl():
+        out = section_baselines(Xv, yv, ids, is_train, nf)
+        for df, nm in zip(out, ["baseline_golub_fixed_folds", "baseline_golub_fixed_preds",
+                                "baseline_golub_nested_folds", "baseline_golub_nested_preds"]):
+            df.to_csv(RESULTS / f"{nm}.csv", index=False)
+        return out
+    bl_paths = [RESULTS / f"baseline_golub_{x}.csv" for x in
+                ["fixed_folds", "fixed_preds", "nested_folds", "nested_preds"]]
+    if not FORCE and all(p.exists() for p in bl_paths):
+        print("baseline: kayıtlı sonuçlar okunuyor")
+        blf, blfp, bln, _ = [pd.read_csv(p) for p in bl_paths]
+    else:
+        print("baseline: hesaplanıyor...")
+        blf, blfp, bln, _ = _bl()
+    md += section_baselines_md(blf, blfp, bln, nf, Xv, yv, is_train)
 
     REPORT.write_text("\n".join(md), encoding="utf-8")
     print(f"Yazıldı: {REPORT}")
