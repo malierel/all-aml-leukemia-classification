@@ -243,3 +243,89 @@ Model önemi: LR/doğrusal SVM'de |katsayı|, RO'da Gini; seçilen genler üzeri
 | X70297_at | 0,025 | 0,0004 ± 0,0011 | 3 | CHRNA7 Cholinergic receptor; nicotinic; alpha polypeptide 7 |
 
 Üretilen dosyalar: `figures/fig12_k_egrisi.pdf`, `figures/fig13_hiperparametre.pdf`, `figures/fig14_ogrenme_egrisi.pdf`, `figures/fig15_gen_onemi.pdf`, `figures/fig12_k_egrisi_en.pdf`, `figures/fig13_hiperparametre_en.pdf`, `figures/fig14_ogrenme_egrisi_en.pdf`, `figures/fig15_gen_onemi_en.pdf`
+
+## 13. MILE nested CV (1.292 hasta, ortak 4.975 gen)
+
+Golub ile aynı yöntemler, arama uzayı ve protokol (5 katlı dış CV × 5 seed, iç 5 katlı CV). Kırpma/log yok (veri yayımlandığı haliyle quantile normalize). Köşeli parantez: Nadeau–Bengio düzeltmeli %95 Gİ.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,986 ± 0,008 [0,98–0,99] | 0,986 ± 0,008 [0,98–0,99] | 0,980 ± 0,011 [0,97–0,99] | 0,986 ± 0,010 [0,98–1,00] | 0,985 ± 0,008 [0,98–0,99] | 0,983 ± 0,009 [0,97–0,99] | 0,997 ± 0,003 [0,99–1,00] |
+| SVM | 0,984 ± 0,007 [0,98–0,99] | 0,984 ± 0,007 [0,98–0,99] | 0,977 ± 0,013 [0,96–0,99] | 0,984 ± 0,010 [0,97–0,99] | 0,983 ± 0,010 [0,97–0,99] | 0,981 ± 0,008 [0,97–0,99] | 0,997 ± 0,003 [0,99–1,00] |
+| RandomForest | 0,978 ± 0,010 [0,97–0,99] | 0,978 ± 0,011 [0,97–0,99] | 0,973 ± 0,015 [0,96–0,99] | 0,975 ± 0,016 [0,96–0,99] | 0,981 ± 0,011 [0,97–0,99] | 0,974 ± 0,012 [0,96–0,99] | 0,996 ± 0,004 [0,99–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| ElasticNet-LR | 3694 | 56 | 37 | 2673 |
+| SVM | 3688 | 62 | 44 | 2666 |
+| RandomForest | 3677 | 73 | 68 | 2642 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- ElasticNet-LR: {"{'clf__C': 1.0, 'clf__l1_ratio': 0.1, 'select__k': 200}": 6, "{'clf__C': 10.0, 'clf__l1_ratio': 0.5, 'select__k': 200}": 4, "{'clf__C': 1.0, 'clf__l1_ratio': 0.5, 'select__k': 200}": 4}
+- SVM: {"{'clf__C': 0.01, 'clf__kernel': 'linear', 'select__k': 200}": 10, "{'clf__C': 10.0, 'clf__gamma': 0.001, 'clf__kernel': 'rbf', 'select__k': 200}": 6, "{'clf__C': 0.1, 'clf__kernel': 'linear', 'select__k': 200}": 4}
+- RandomForest: {"{'clf__max_features': 0.3, 'clf__min_samples_leaf': 3, 'select__k': 200}": 10, "{'clf__max_features': 0.3, 'clf__min_samples_leaf': 1, 'select__k': 200}": 5, "{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1, 'select__k': 200}": 5}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| ElasticNet-LR | 34,3 | 0 / 25 |
+| SVM | 17,2 | 0 / 25 |
+| RandomForest | 20,3 | 0 / 25 |
+
+## 14. MILE istatistiksel karşılaştırma (Nadeau–Bengio t, Friedman, Wilcoxon; Holm)
+
+**balanced_accuracy** — Friedman χ² = 15,61, p = <0,001
+
+| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|---|---|
+| ElasticNet-LR | SVM | 0,002 | 16 / 5 / 4 | 0,60 | 0,556 | 0,049 |
+| ElasticNet-LR | RandomForest | 0,008 | 18 / 4 / 3 | 1,61 | 0,361 | 0,003 |
+| SVM | RandomForest | 0,006 | 17 / 4 / 4 | 1,37 | 0,364 | 0,004 |
+
+**roc_auc** — Friedman χ² = 12,02, p = 0,002
+
+| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|---|---|
+| ElasticNet-LR | SVM | -0,000 | 9 / 13 / 3 | -0,24 | 0,809 | 0,397 |
+| ElasticNet-LR | RandomForest | 0,001 | 18 / 6 / 1 | 1,40 | 0,470 | 0,003 |
+| SVM | RandomForest | 0,001 | 20 / 5 / 0 | 1,46 | 0,470 | 0,001 |
+
+## 15. Veri setleri arası aktarım (AS2)
+
+Model seçimi kaynak veri setinde (iç 5 katlı CV), ölçüm hedef veri setinin tamamında tek seferde. Ortak 4.975 gen. 'z' = her veri seti kendi içinde gen bazında z-skor (etiketsiz); 'ham' = z-skorsuz. 5 seed ortalaması ± std; köşeli parantez: hedef hastalar üzerinde %95 bootstrap Gİ (seed ortalaması).
+
+**Golub (72) → MILE (1.292), z**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,955 ± 0,008 [0,94–0,97] | 0,956 ± 0,008 [0,95–0,97] | 0,935 ± 0,015 [0,91–0,95] | 0,961 ± 0,004 [0,94–0,98] | 0,951 ± 0,012 [0,94–0,97] | 0,947 ± 0,009 [0,93–0,96] | 0,988 ± 0,003 [0,98–0,99] |
+| SVM | 0,955 ± 0,006 [0,95–0,96] | 0,955 ± 0,005 [0,95–0,96] | 0,938 ± 0,015 [0,92–0,96] | 0,956 ± 0,007 [0,94–0,97] | 0,954 ± 0,012 [0,94–0,97] | 0,947 ± 0,006 [0,93–0,96] | 0,986 ± 0,003 [0,98–0,99] |
+| RandomForest | 0,950 ± 0,005 [0,94–0,96] | 0,946 ± 0,006 [0,93–0,96] | 0,951 ± 0,008 [0,93–0,97] | 0,927 ± 0,018 [0,91–0,95] | 0,966 ± 0,006 [0,95–0,98] | 0,939 ± 0,006 [0,93–0,95] | 0,987 ± 0,001 [0,98–0,99] |
+
+**Golub (72) → MILE (1.292), ham**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,624 ± 0,201 [0,61–0,64] | 0,593 ± 0,207 [0,59–0,59] | 0,270 ± 0,412 [0,26–0,28] | 0,396 ± 0,542 [0,39–0,40] | 0,790 ± 0,442 [0,79–0,79] | 0,309 ± 0,443 [0,30–0,32] | 0,989 ± 0,002 [0,98–0,99] |
+| SVM | 0,516 ± 0,088 [0,51–0,52] | 0,500 ± 0,000 [0,50–0,50] | 0,168 ± 0,230 [0,16–0,18] | 0,400 ± 0,548 [0,40–0,40] | 0,600 ± 0,548 [0,60–0,60] | 0,236 ± 0,324 [0,23–0,25] | 0,981 ± 0,015 [0,98–0,99] |
+| RandomForest | 0,580 ± 0,000 [0,55–0,61] | 0,500 ± 0,000 [0,50–0,50] | 0,000 ± 0,000 [0,00–0,00] | 0,000 ± 0,000 [0,00–0,00] | 1,000 ± 0,000 [1,00–1,00] | 0,000 ± 0,000 [0,00–0,00] | 0,500 ± 0,000 [0,50–0,50] |
+
+**MILE (1.292) → Golub (72), z**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,881 ± 0,008 [0,81–0,95] | 0,882 ± 0,006 [0,80–0,95] | 0,794 ± 0,021 [0,64–0,93] | 0,888 ± 0,018 [0,77–0,99] | 0,877 ± 0,018 [0,78–0,96] | 0,838 ± 0,008 [0,72–0,93] | 0,955 ± 0,004 [0,90–0,99] |
+| SVM | 0,908 ± 0,019 [0,84–0,96] | 0,904 ± 0,010 [0,82–0,97] | 0,857 ± 0,051 [0,72–0,97] | 0,888 ± 0,018 [0,75–1,00] | 0,919 ± 0,038 [0,84–0,98] | 0,871 ± 0,020 [0,76–0,95] | 0,981 ± 0,007 [0,95–1,00] |
+| RandomForest | 0,983 ± 0,006 [0,95–1,00] | 0,985 ± 0,009 [0,96–1,00] | 0,961 ± 0,001 [0,87–1,00] | 0,992 ± 0,018 [0,97–1,00] | 0,979 ± 0,000 [0,93–1,00] | 0,976 ± 0,009 [0,93–1,00] | 0,998 ± 0,001 [0,99–1,00] |
+
+**MILE (1.292) → Golub (72), ham**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,828 ± 0,076 [0,76–0,89] | 0,774 ± 0,124 [0,71–0,84] | 0,870 ± 0,022 [0,71–0,98] | 0,600 ± 0,280 [0,48–0,73] | 0,949 ± 0,032 [0,89–0,99] | 0,676 ± 0,197 [0,55–0,79] | 0,947 ± 0,017 [0,89–0,99] |
+| SVM | 0,503 ± 0,087 [0,40–0,61] | 0,619 ± 0,067 [0,57–0,67] | 0,414 ± 0,037 [0,30–0,53] | 1,000 ± 0,000 [1,00–1,00] | 0,238 ± 0,133 [0,14–0,35] | 0,585 ± 0,039 [0,46–0,69] | 0,886 ± 0,216 [0,86–0,90] |
+| RandomForest | 0,531 ± 0,167 [0,51–0,55] | 0,500 ± 0,000 [0,50–0,50] | 0,139 ± 0,190 [0,09–0,18] | 0,400 ± 0,548 [0,40–0,40] | 0,600 ± 0,548 [0,60–0,60] | 0,206 ± 0,282 [0,15–0,25] | 0,500 ± 0,000 [0,50–0,50] |
+
+Üretilen dosyalar: `figures/fig16_mile_cv_kutu.pdf`, `figures/fig17_mile_roc_pr.pdf`, `figures/fig18_mile_karisiklik.pdf`, `figures/fig19_aktarim.pdf`, `figures/fig16_mile_cv_kutu_en.pdf`, `figures/fig17_mile_roc_pr_en.pdf`, `figures/fig18_mile_karisiklik_en.pdf`, `figures/fig19_aktarim_en.pdf`

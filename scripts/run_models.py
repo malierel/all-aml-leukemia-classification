@@ -17,6 +17,7 @@ from sklearn.model_selection import ParameterGrid
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 sys.stdout.reconfigure(encoding="utf-8")
 from src.config import RESULTS, ROOT, SEEDS
+from src.cross_dataset import load_common, run_transfer
 from src.experiments import run_fixed_split, run_nested_cv
 from src.leakage_check import fit_only_on_train_test, random_label_test
 from src.load_golub import load_all
@@ -26,7 +27,7 @@ from src.ablation import K_CURVE, VARIANTS, run_k_curve, run_preproc_ablation
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
 from src.model_plots import (plot_confusion, plot_cv_box, plot_hparam, plot_importance, plot_k_curve,
-                             plot_learning, plot_roc_pr)
+                             plot_learning, plot_roc_pr, plot_transfer)
 from src.models import get_models
 from src.stats_compare import mcnemar_tests, nested_tests
 
@@ -186,6 +187,35 @@ def section_interpret(lc, stab, n_folds, imp, desc):
     return lines
 
 
+def section_stats_nested(nf, title):
+    lines = [title, ""]
+    for metric in ["balanced_accuracy", "roc_auc"]:
+        df, fr = nested_tests(nf, metric)
+        lines += [f"**{metric}** — Friedman χ² = {tr_num(fr['friedman_chi2'], 2)}, p = {p_fmt(fr['friedman_p'])}", "",
+                  "| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |",
+                  "|---|---|---|---|---|---|---|"]
+        lines += [f"| {r.A} | {r.B} | {tr_num(r.mean_diff)} | {r.wins_A} / {r.wins_B} / {r.ties} | "
+                  f"{tr_num(r.t, 2)} | {p_fmt(r.p_t_holm)} | {p_fmt(r.p_wilcoxon_holm)} |" for r in df.itertuples()]
+        lines.append("")
+    return lines
+
+
+def section_transfer(tf, tp):
+    names = {"g2m": "Golub (72) → MILE (1.292)", "m2g": "MILE (1.292) → Golub (72)"}
+    lines = ["## 15. Veri setleri arası aktarım (AS2)", "",
+             "Model seçimi kaynak veri setinde (iç 5 katlı CV), ölçüm hedef veri setinin tamamında tek seferde. "
+             "Ortak 4.975 gen. 'z' = her veri seti kendi içinde gen bazında z-skor (etiketsiz); 'ham' = z-skorsuz. "
+             "5 seed ortalaması ± std; köşeli parantez: hedef hastalar üzerinde %95 bootstrap Gİ (seed ortalaması).", ""]
+    for d in ["g2m", "m2g"]:
+        for z in [True, False]:
+            f = tf[(tf.direction == d) & (tf.within_z == z)]
+            p = tp[(tp.direction == d) & (tp.within_z == z)]
+            if f.empty:
+                continue
+            lines += [f"**{names[d]}, {'z' if z else 'ham'}**", "", md_table(fixed_summary(f, p)), ""]
+    return lines
+
+
 def p_fmt(p):
     return "<0,001" if p < 0.001 else tr_num(p)
 
@@ -269,6 +299,36 @@ def main():
         figs += [plot_k_curve(kc, "fig12_k_egrisi", lang), plot_hparam(ni, "fig13_hiperparametre", lang),
                  plot_learning(lc, "fig14_ogrenme_egrisi", lang),
                  plot_importance(imp, desc, "fig15_gen_onemi", lang)]
+    md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
+
+    # ---- MILE ----
+    Xg, yg, gid, Xm, ym, mid, genes = load_common()
+    mf, mp, _ = cached("mile_nested", lambda: run_nested_cv(Xm, ym, mid, dataset="mile"))
+    md += section_results(
+        "## 13. MILE nested CV (1.292 hasta, ortak 4.975 gen)", nested_summary(mf), mf,
+        f"Golub ile aynı yöntemler, arama uzayı ve protokol (5 katlı dış CV × {len(SEEDS)} seed, iç 5 katlı CV). "
+        f"Kırpma/log yok (veri yayımlandığı haliyle quantile normalize). Köşeli parantez: Nadeau–Bengio "
+        f"düzeltmeli %95 Gİ.")
+    md += section_stats_nested(mf, "## 14. MILE istatistiksel karşılaştırma (Nadeau–Bengio t, Friedman, Wilcoxon; Holm)")
+
+    def transfer_all():
+        parts = [run_transfer(Xg, yg, Xm, ym, mid, "g2m", within_z=z) for z in (True, False)]
+        parts += [run_transfer(Xm, ym, Xg, yg, gid, "m2g", within_z=z) for z in (True, False)]
+        return pd.concat([a for a, _ in parts]), pd.concat([b for _, b in parts])
+
+    tpath = [RESULTS / "transfer_folds.csv", RESULTS / "transfer_preds.csv"]
+    if FORCE or not all(p.exists() for p in tpath):
+        print("transfer: hesaplanıyor...")
+        tf, tp = transfer_all()
+        tf.to_csv(tpath[0], index=False); tp.to_csv(tpath[1], index=False)
+    else:
+        tf, tp = pd.read_csv(tpath[0]), pd.read_csv(tpath[1])
+    md += section_transfer(tf, tp)
+
+    figs = []
+    for lang in ("tr", "en"):
+        figs += [plot_cv_box(mf, "fig16_mile_cv_kutu", lang), plot_roc_pr(mp, "fig17_mile_roc_pr", lang),
+                 plot_confusion(mf, "fig18_mile_karisiklik", lang), plot_transfer(tf, "fig19_aktarim", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
     REPORT.write_text("\n".join(md), encoding="utf-8")

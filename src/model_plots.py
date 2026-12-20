@@ -235,3 +235,39 @@ def gene_label(desc, probe):
     else:
         sym = d.split()[0]
     return f"{sym[:12]} ({probe})"
+
+
+T["tr"].update({"g2m": "Golub → MILE", "m2g": "MILE → Golub", "z_on": "veri seti içi z-skor",
+                "z_off": "ham birleştirme"})
+T["en"].update({"g2m": "Golub → MILE", "m2g": "MILE → Golub", "z_on": "within-dataset z-score",
+                "z_off": "raw merge"})
+
+
+def plot_transfer(tf, base, lang="tr", metric="balanced_accuracy"):
+    """Veri setleri arası aktarım: her yön için yöntem başına dengeli doğruluk (5 seed ort. ± std);
+    dolu çubuk = veri seti içi z-skor, taralı çubuk = ham birleştirme."""
+    t = T[lang]
+    dirs = [d for d in ["g2m", "m2g"] if d in set(tf.direction)]
+    methods = list(tf["method"].unique())
+    fig, axes = plt.subplots(1, len(dirs), figsize=(FIG_WIDTH, 1.8), sharey=True)
+    axes = np.atleast_1d(axes)
+    w = 0.38
+    for ax, d in zip(axes, dirs):
+        for i, m in enumerate(methods):
+            for j, z in enumerate([True, False]):
+                g = tf[(tf.direction == d) & (tf.method == m) & (tf.within_z == z)][metric]
+                if g.empty:
+                    continue
+                ax.bar(i + (j - 0.5) * w, g.mean(), w, yerr=g.std(ddof=1), color=METHOD_COLORS[m],
+                       alpha=0.85 if z else 0.35, hatch=None if z else "///", edgecolor="black", lw=0.4,
+                       error_kw={"lw": 0.6, "capsize": 1.5},
+                       label=(t["z_on"] if z else t["z_off"]) if i == 0 else None)
+        ax.axhline(0.5, ls=":", color="gray", lw=0.8)
+        ax.set_xticks(range(len(methods))); ax.set_xticklabels([t["short"][m] for m in methods])
+        ax.set_title(t[d], fontsize=7); ax.set_ylim(0, 1.05); ax.grid(axis="y", alpha=0.3)
+    axes[0].set_ylabel(t[metric], fontsize=6.5)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    # Lejant çubukların üstüne biniyordu; şeklin tepesine, iki sütun halinde alıyoruz
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=2, frameon=False, fontsize=6, bbox_to_anchor=(0.5, 1.0))
+    return save_fig(fig, _name(base, lang))
