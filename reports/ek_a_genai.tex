@@ -1,0 +1,158 @@
+% Ek A: Üretken yapay zekâ kullanım beyanı ve günlüğü (yönerge Bölüm 9.2, madde 1).
+% Ek A ve Ek B ayrı bir PDF olarak teslim edilir, 6 sayfa sınırına dahil değildir.
+% TASLAK: kırmızı \doldur{...} alanlarını öğrenci kendisi doldurur; bunlar yalnızca onun bilebileceği bilgiler
+% (kendi yaptığı değişiklikler, kendi kontrolleri, NotebookLM kullanımı, paylaşım linki).
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[turkish]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\doldur}[1]{\textcolor{red}{[#1]}}
+\setlength{\tabcolsep}{3pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{Ek A: Üretken Yapay Zekâ Kullanım Beyanı ve Günlüğü}
+\author{Mehmet Ali Erel (503020260086)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Beyan}
+Bu projede iki üretken yapay zekâ aracı kullandım. Kodun, şekillerin ve rapor metninin hazırlanmasında
+Claude Code (Claude Opus 5.5 modeli) ile çalıştım. Literatürdeki makaleleri okurken Google NotebookLM'den
+yararlandım. Raporda geçen her sayı depodaki kodun çıktısıdır ve hangi betikten geldiği
+\url{reports/eda_sonuclari.md} ile \url{reports/model_sonuclari.md} dosyalarında yazılıdır.
+Kodu ve sonuçları gözden geçirdim; içeriğin sorumluluğu bana aittir.
+
+Claude ile çalışırken projeye bir çalışma kuralları dosyası (\url{CLAUDE.md}) koydum. Bu dosya aracın
+git commit atmamasını, her adımı küçük tutup açıklamasını ve onay beklemesini, rapora girecek hiçbir sayıyı
+uydurmamasını, doğrulanmamış bir varsayımı kullanmamasını ve her öğrenen adımı sızıntısız bir sklearn
+\url{Pipeline} içine koymasını istiyor. Commit'leri her adımı inceledikten sonra kendim attım ya da
+attırdım; git geçmişi adım adım ilerlediğimizi gösteriyor.
+
+\section{Kullanım tablosu}
+
+\small
+\begin{longtable}{L{1.9cm} L{2.9cm} L{3.3cm} L{3.9cm} L{3.9cm}}
+\toprule
+\textbf{Araç ve sürüm} & \textbf{Amaç} & \textbf{Bölüm / dosya} & \textbf{Benim yaptığım değişiklik} & \textbf{Nasıl doğruladım} \\
+\midrule
+\endhead
+Claude Code, Claude Opus 5.5 & Proje iskeleti, veri yükleme ve etiket eşlemesi &
+\url{src/config.py}, \url{src/load_golub.py}, \url{src/validate_golub.py}, \url{scripts/download_data.py} &
+\doldur{ör. iskeleti ben kurdum / klasör yapısını ben belirledim} &
+Etiketler hasta numarasına göre eşleniyor; sınıf sayıları (27/11, 20/14) ve sütun yapısı \url{assert} ile kontrol ediliyor. \doldur{kendi kontrolün} \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & EDA (veri kalitesi, dağılım, PCA/t-SNE/UMAP, ayırt edici genler, batch, MILE, karşılaştırma) &
+\url{src/eda_*.py}, \url{src/gene_mapping.py}, \url{scripts/run_eda.py} &
+\doldur{ör. hangi şekilleri değiştirttin, neyi çıkardın} &
+Tek komutla (\url{run_eda.py}) yeniden üretilip aynı sonuç alındı; MILE'da ALL C1--C8 toplamının 750 olduğu \url{assert} ile kontrol ediliyor. \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & Ara rapor metni ve EDA LaTeX taslağı &
+\url{reports/ara_rapor.tex}, \url{reports/eda_latex_taslak.tex} &
+Metni kısalttım, sadeleştirdim ve kendi dilime uyarladım (commit'ler \url{bd2be43}, \url{ce97515}, \url{c52e74a}). \doldur{ayrıntı} &
+Sayılar \url{eda_sonuclari.md} ile karşılaştırıldı; kaynakların DOI'leri tek tek kontrol edildi. \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & Sızıntısız pipeline, 38/34 bölme, nested CV, metrikler, istatistiksel testler &
+\url{src/pipeline.py}, \url{src/models.py}, \url{src/experiments.py}, \url{src/metrics.py}, \url{src/stats_compare.py} &
+\doldur{ör. yöntem seçimini sen yaptın, arama uzayını tartıştınız} &
+Rastgele etiket testinde doğru pipeline AUC 0,418, sızıntılı yol 0,911 verdi; test setinin pipeline kararlarını değiştirmediği kontrol edildi (\url{src/leakage_check.py}). \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & Ablasyonlar, öğrenme eğrileri, gen önemleri, taban çizgileri, hata analizi &
+\url{src/ablation.py}, \url{src/interpret.py}, \url{src/baselines.py}, \url{src/error_analysis.py} &
+\doldur{ör. hangi ek analizleri sen istedin} &
+Golub ağırlıklı oylama yeniden uygulandı: 34 test hastasının 30'unda tahmin gücü $\geq 0{,}3$ ve hepsi doğru. Orijinal makalede bu sayı 29/34. \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & MILE ve GSE7186'da aynı protokol, veri setleri arası aktarım &
+\url{src/cross_dataset.py}, \url{src/load_gse7186.py}, \url{src/eda_gse7186.py} &
+Armstrong verisine resmî kaynaktan ulaşılamayınca üçüncü veri seti olarak GSE7186'yı onayladım. Dosyaları indirme iznini ben verdim. \doldur{ayrıntı} &
+GSE7186 tanı sayıları (87/11/23/6) \url{assert} ile kontrol ediliyor. \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & Bonus modeller (B1 MLP, B2 TabPFN v2) &
+\url{src/bonus_models.py} &
+Eğitimin kendi ekran kartımda (RTX 2070 SUPER) çalışmasını istedim; MLP epoch sınırının artırılmasına karar verdim. &
+Aynı dış katlarla ve aynı metriklerle karşılaştırıldı; kayıp eğrileri çizildi (\url{fig21}). \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & Şekiller (TR/EN) ve sonuç dosyaları &
+\url{src/model_plots.py}, \url{src/model_report.py}, \url{scripts/run_models.py} &
+\doldur{ör. şekil düzeni, renkler} &
+Her sayı \url{model_sonuclari.md} içinde kaynağıyla birlikte yazılı. \\
+\addlinespace
+Claude Code, Claude Opus 5.5 & Final raporu (TR ve EN) &
+\url{reports/final_rapor_tr.tex}, \url{reports/final_rapor_en.tex} &
+\doldur{metni nasıl uyarladın} &
+\doldur{sayıları sonuç dosyalarıyla karşılaştırdın mı} \\
+\addlinespace
+Google NotebookLM \doldur{sürüm/tarih} & Literatürdeki makalelerden bilgi edinme &
+Giriş ve ilgili çalışmalar &
+\doldur{hangi makaleleri yükledin, ne sordun} &
+\doldur{bilgiyi makalenin kendisinden kontrol ettin mi} \\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\section{Önemli prompt'lar ve cevapların özeti}
+Tarihler git geçmişinden alınmıştır. Prompt'ları kısaltarak ve kendi sözlerimle özetledim.
+
+\begin{longtable}{L{1.8cm} L{6.6cm} L{7.9cm}}
+\toprule
+\textbf{Tarih} & \textbf{Benim isteğim (özet)} & \textbf{Aracın yaptığı (özet)} \\
+\midrule
+\endhead
+09.11.2026 & Yönergeyi ve çalışma kurallarını okuyup EDA'yı yönergedeki sırayla, adım adım yapması. &
+Dokuz adımlık EDA'yı ayrı commit'ler halinde yaptı; her sayıyı \url{eda_sonuclari.md} dosyasına kaynağıyla yazdı. 8. adımda sabit genlerle ilgili bir hatayı buldu ve düzeltti. \\
+\addlinespace
+10.11.2026 & Ara raporu yönergeye göre kontrol etmesi, kısaltması, kaynakları doğrulaması. &
+Fazla ayrıntıları çıkardı, kaynak künyelerini DOI'lerle tamamladı, PubMed sorgusunu yeniden çalıştırdı. \\
+\addlinespace
+20.12.2026 & Final aşamasına geçiş: sızıntısız pipeline, sabit bölme ve nested CV, ardından istatistiksel karşılaştırma, ablasyon, MILE ve aktarım. &
+Her biri için ayrı commit; sızıntı kontrolü ve rastgele etiket testi eklendi. \\
+\addlinespace
+20.12.2026 & Eğitimleri ekran kartımla çalıştırmak; bonus modelleri (MLP, TabPFN) eklemek; ``Epoch sınırını artır''. &
+TabPFN'i GPU'da, MLP'yi CPU'da paralel çalıştırdı; epoch sınırını 300'den 1000'e çıkardı ve iki sınırı ablasyonla karşılaştırdı. \\
+\addlinespace
+20.12.2026 & ``Final raporunu yazmadan önce yönergeyi incele, eksik kaldıysa yapalım; ödevi diğerlerinden ayırabilecek ne yapabiliriz?'' &
+Eksikleri ve seçenekleri listeledi. Ben ``eksikler + B4 + hata analizi'' paketini seçtim: seçici türü ablasyonu, Grid/Randomized karşılaştırması, hata analizi, taban çizgileri, üçüncü veri seti. \\
+\addlinespace
+20.12.2026 & Üçüncü veri seti için Armstrong (2002) verisini bulması. &
+Resmî kaynaklarda indirilebilir bir kopya bulamadığını söyledi; GSE7186'yı önerdi. İndirmeden önce dosya adı, kaynak ve boyutu sorup iznimi aldı. \\
+\addlinespace
+21.12.2026 & GSE7186'da aynı protokolü çalıştırması; README'yi güncellemesi. &
+Eksik değerler için medyan doldurmayı sonuçları görmeden sabitledi, ortalama ve KNN'yi yalnızca ablasyonda kullandı. \\
+\bottomrule
+\end{longtable}
+
+\noindent Konuşma kaydının paylaşım linki: \doldur{varsa link}
+
+\section{Sonuçları gördükten sonra değişen kararlar}
+Şeffaflık için, sonuçlara baktıktan sonra değiştirdiğimiz iki kararı ve bunların etkisini nasıl
+ölçtüğümüzü yazıyorum.
+\begin{enumerate}
+  \item \textbf{İç döngüde model seçim ölçütü.} Başta iç döngü yalnızca ROC-AUC'ye göre seçim yapıyordu.
+  SVM'de AUC birçok ayarda 1'e dayandığı için seçim neredeyse rastgele kalıyor ve dengeli doğruluk
+  0,768'e düşüyordu. Ölçütü ``önce dengeli doğruluk, eşitlikte AUC'' olarak değiştirdik. İki ölçütün
+  karşılaştırması \url{model_sonuclari.md} §5'te.
+  \item \textbf{MLP epoch sınırı.} Kayıp eğrilerinde Golub'da en iyi epoch'un sınıra (300) dayandığını
+  görünce sınırı 1000'e çıkardık. Etkisi küçük (dengeli doğruluk 0,952 → 0,954); karşılaştırma §16h'de.
+\end{enumerate}
+Üçüncü veri setinde eksik değer doldurma yöntemi (medyan) ise sonuçlar görülmeden önce sabitlendi.
+
+\section{Makaledeki kısa beyan (Acknowledgment)}
+IEEE'nin yazarlara yönelik politikası gereği raporun Acknowledgment bölümüne şu metni koymayı öneriyorum:
+
+\begin{quote}
+\textbf{TR:} Kodun ve metnin hazırlanmasında Claude Code (Claude Opus 5.5), literatür okumasında Google
+NotebookLM kullanılmıştır. Tüm sayılar depodaki kodun çıktısıdır; içerik yazar tarafından doğrulanmıştır.
+Ayrıntılı beyan Ek A'dadır.
+
+\textbf{EN:} Claude Code (Claude Opus 5.5) was used to help write the code and text, and Google NotebookLM
+to help read the literature. All numbers are produced by the code in the repository, and the author
+checked the content. A detailed statement is given in Appendix A.
+\end{quote}
+
+\end{document}
