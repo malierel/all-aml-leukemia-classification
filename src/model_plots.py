@@ -271,3 +271,55 @@ def plot_transfer(tf, base, lang="tr", metric="balanced_accuracy"):
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=2, frameon=False, fontsize=6, bbox_to_anchor=(0.5, 1.0))
     return save_fig(fig, _name(base, lang))
+
+
+for _lang in ("tr", "en"):
+    T[_lang].update({"MLP": "MLP", "TabPFN": "TabPFN v2"})
+    T[_lang]["short"].update({"MLP": "MLP", "TabPFN": "TabPFN"})
+T["tr"].update({"epoch": "Epoch", "loss": "Kayıp (ağırlıklı BCE)", "tr_loss": "eğitim kaybı",
+                "va_loss": "doğrulama kaybı (iç %20)", "golub": "Golub (72)", "mile": "MILE (1.292)"})
+T["en"].update({"epoch": "Epoch", "loss": "Loss (weighted BCE)", "tr_loss": "training loss",
+                "va_loss": "validation loss (inner 20%)", "golub": "Golub (72)", "mile": "MILE (1,292)"})
+
+
+def plot_all_methods_box(golub, mile, base, lang="tr", metric="balanced_accuracy"):
+    """Ana üç yöntem + iki bonus model, aynı 25 dış katta: solda Golub, sağda MILE."""
+    t = T[lang]
+    fig, axes = plt.subplots(1, 2, figsize=(FIG_WIDTH, 1.9))
+    rng = np.random.default_rng(0)
+    for ax, df, title in [(axes[0], golub, t["golub"]), (axes[1], mile, t["mile"])]:
+        methods = list(df["method"].unique())
+        data = [df[df.method == k][metric].values for k in methods]
+        bp = ax.boxplot(data, widths=0.55, showfliers=False, patch_artist=True,
+                        medianprops={"color": "black", "linewidth": 1})
+        for patch, k in zip(bp["boxes"], methods):
+            patch.set_facecolor(METHOD_COLORS[k]); patch.set_alpha(0.35)
+        for i, (d, k) in enumerate(zip(data, methods), start=1):
+            ax.scatter(i + rng.uniform(-0.15, 0.15, len(d)), d, s=4, color=METHOD_COLORS[k], alpha=0.8,
+                       linewidths=0, zorder=3)
+            ax.scatter(i, d.mean(), marker="D", s=12, color="white", edgecolors="black", zorder=4)
+        ax.set_xticks(range(1, len(methods) + 1))
+        ax.set_xticklabels([t["short"][k] for k in methods], rotation=35, ha="right", fontsize=6)
+        ax.set_title(title, fontsize=7); ax.grid(axis="y", alpha=0.3)
+    axes[0].set_ylabel(t[metric], fontsize=6.5)
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
+
+
+def plot_loss_curves(lc_g, lc_m, base, lang="tr"):
+    """MLP eğitim ve doğrulama kaybı (epoch'a göre). Erken durdurma yüzünden katlar farklı epoch'ta
+    bitiyor; her epoch'ta o epoch'a ulaşan katların ortalamasını çiziyoruz (sağa doğru kat sayısı azalıyor)."""
+    t = T[lang]
+    fig, axes = plt.subplots(1, 2, figsize=(FIG_WIDTH, 1.75), sharey=False)
+    for ax, lc, title in [(axes[0], lc_g, t["golub"]), (axes[1], lc_m, t["mile"])]:
+        g = lc.groupby("epoch")[["train_loss", "val_loss"]].mean()
+        ax.plot(g.index, g.train_loss, color=METHOD_COLORS["MLP"], lw=1, label=t["tr_loss"])
+        ax.plot(g.index, g.val_loss, "--", color=METHOD_COLORS["MLP"], lw=1, label=t["va_loss"])
+        be = lc.groupby(["seed", "fold"]).best_epoch.first().median()
+        ax.axvline(be, color="gray", ls=":", lw=0.8)
+        ax.set_title(title, fontsize=7); ax.grid(alpha=0.3)
+        ax.set_xlabel(t["epoch"], fontsize=6.5)
+    axes[0].set_ylabel(t["loss"], fontsize=6.5)
+    axes[0].legend(frameon=False, fontsize=5.5, loc="upper right")
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))

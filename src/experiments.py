@@ -79,15 +79,15 @@ def _best_inner(gs):
     return {"inner_bacc": gs.cv_results_["mean_test_bacc"][i], "inner_auc": gs.cv_results_["mean_test_auc"][i]}
 
 
-def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS):
+def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS, models_fn=get_models, n_jobs=-1):
     """(a) 38/34 protokolü. Her seed iç CV'nin karıştırmasını ve modelin rastgeleliğini değiştiriyor;
     test seti hiçbir seçimde kullanılmıyor, sadece seçilmiş son modeli ölçüyor."""
     Xtr, ytr, Xte, yte = X[is_train], y[is_train], X[~is_train], y[~is_train]
     folds, preds, inner = [], [], []
-    for name in get_models():
+    for name in models_fn():
         for seed in seeds:
-            clf, grid = get_models(seed)[name]
-            gs = _search(clf, grid, seed, dataset)
+            clf, grid = models_fn(seed)[name]
+            gs = _search(clf, grid, seed, dataset, n_jobs=n_jobs)
             elapsed, n_warn = _fit(gs, Xtr, ytr)
             y_pred, y_score = gs.predict(Xte), continuous_score(gs, Xte)
             folds.append({"method": name, "seed": seed, **compute_metrics(yte, y_pred, y_score),
@@ -108,7 +108,7 @@ def fix_k_in_grid(grid, k):
 
 
 def run_nested_cv(X, y, ids, dataset="golub", seeds=SEEDS, n_outer=5, pipe_kwargs=None, fix_k=None,
-                  verbose=True):
+                  verbose=True, models_fn=get_models, n_jobs=-1):
     """(b) Nested CV. Dış katlar seed başına bir kez oluşturuluyor ve üç yöntemde AYNI katlar kullanılıyor;
     böylece yöntemleri kat kat eşleştirip istatistiksel olarak karşılaştırabiliyoruz.
     Ablasyonlarda da aynı fonksiyonu kullanıyoruz: pipe_kwargs bir ön işleme adımını kapatıyor,
@@ -117,10 +117,12 @@ def run_nested_cv(X, y, ids, dataset="golub", seeds=SEEDS, n_outer=5, pipe_kwarg
     for seed in seeds:
         outer = StratifiedKFold(n_splits=n_outer, shuffle=True, random_state=seed)
         for f, (tr, te) in enumerate(outer.split(X, y)):
-            for name, (clf, grid) in get_models(seed).items():
+            # models_fn: ana üç yöntem (get_models) ya da bonus modeller (get_bonus_models).
+            # n_jobs: GPU kullanan bonus modellerde 1 (aynı ekran kartını 12 süreç paylaşmasın)
+            for name, (clf, grid) in models_fn(seed).items():
                 if fix_k is not None:
                     grid = fix_k_in_grid(grid, fix_k)
-                gs = _search(clf, grid, seed, dataset, pipe_kwargs=pipe_kwargs)
+                gs = _search(clf, grid, seed, dataset, n_jobs=n_jobs, pipe_kwargs=pipe_kwargs)
                 elapsed, n_warn = _fit(gs, X[tr], y[tr])
                 y_pred, y_score = gs.predict(X[te]), continuous_score(gs, X[te])
                 folds.append({"method": name, "seed": seed, "fold": f,

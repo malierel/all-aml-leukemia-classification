@@ -25,7 +25,8 @@ CLASS_COLORS = {"ALL": "#1f77b4", "AML": "#ff7f0e"}
 # Eğitim ve test setini gösterirken sınıf renkleriyle karışmasın diye başka renkler kullanıyoruz
 SET_COLORS = {"train": "#4d4d4d", "test": "#2ca02c"}
 # Yöntem renkleri sınıf renkleriyle (mavi/turuncu) karışmasın diye farklı tonlardan seçildi
-METHOD_COLORS = {"ElasticNet-LR": "#009E73", "SVM": "#CC79A7", "RandomForest": "#8C6D31"}
+METHOD_COLORS = {"ElasticNet-LR": "#009E73", "SVM": "#CC79A7", "RandomForest": "#8C6D31",
+                 "MLP": "#882255", "TabPFN": "#999933"}  # son ikisi bonus modeller (B1, B2)
 
 # IEEE makalesinde bir sütun yaklaşık 3,5 inç; şekilleri bu genişlikte çiziyoruz
 FIG_WIDTH = 3.5

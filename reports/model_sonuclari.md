@@ -329,3 +329,139 @@ Model seçimi kaynak veri setinde (iç 5 katlı CV), ölçüm hedef veri setinin
 | RandomForest | 0,531 ± 0,167 [0,51–0,55] | 0,500 ± 0,000 [0,50–0,50] | 0,139 ± 0,190 [0,09–0,18] | 0,400 ± 0,548 [0,40–0,40] | 0,600 ± 0,548 [0,60–0,60] | 0,206 ± 0,282 [0,15–0,25] | 0,500 ± 0,000 [0,50–0,50] |
 
 Üretilen dosyalar: `figures/fig16_mile_cv_kutu.pdf`, `figures/fig17_mile_roc_pr.pdf`, `figures/fig18_mile_karisiklik.pdf`, `figures/fig19_aktarim.pdf`, `figures/fig16_mile_cv_kutu_en.pdf`, `figures/fig17_mile_roc_pr_en.pdf`, `figures/fig18_mile_karisiklik_en.pdf`, `figures/fig19_aktarim_en.pdf`
+
+## 16. Bonus modeller: B1 (MLP) ve B2 (TabPFN v2)
+
+Aynı Pipeline (filtre → z-skor → Welch k gen), aynı arama mantığı (iç CV, BalAcc → AUC), aynı dış katlar, aynı metrikler (`src/bonus_models.py`). MLP: 2 gizli katman, dropout, AdamW weight decay, eğitim katının içinden ayrılan %20 ile erken durdurma. TabPFN: önceden eğitilmiş tablo transformer'ı, yalnız k aranıyor.
+
+### 16a. Golub 38/34
+
+38'de seçim, 34'te tek ölçüm; 5 seed.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| MLP | 0,959 ± 0,016 [0,89–1,00] | 0,956 ± 0,016 [0,88–1,00] | 0,958 ± 0,038 [0,86–1,00] | 0,943 ± 0,032 [0,80–1,00] | 0,970 ± 0,027 [0,90–1,00] | 0,950 ± 0,019 [0,85–1,00] | 0,996 ± 0,003 [0,98–1,00] |
+| TabPFN | 0,912 ± 0,000 [0,82–0,98] | 0,893 ± 0,000 [0,79–0,98] | 1,000 ± 0,000 [1,00–1,00] | 0,786 ± 0,000 [0,57–0,96] | 1,000 ± 0,000 [1,00–1,00] | 0,880 ± 0,000 [0,72–0,98] | 0,994 ± 0,006 [0,98–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| MLP | 97 | 3 | 4 | 66 |
+| TabPFN | 100 | 0 | 15 | 55 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- MLP: {"{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 50}": 2, "{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 200}": 2, "{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.01, 'select__k': 50}": 1}
+- TabPFN: {"{'select__k': 50}": 2, "{'select__k': 200}": 2, "{'select__k': 10}": 1}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| MLP | 14,8 | 0 / 5 |
+| TabPFN | 11,0 | 0 / 5 |
+
+### 16b. Golub nested CV
+
+25 dış kat; ana yöntemlerle aynı katlar.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| MLP | 0,952 ± 0,049 [0,90–1,00] | 0,954 ± 0,050 [0,90–1,00] | 0,919 ± 0,096 [0,81–1,00] | 0,960 ± 0,082 [0,87–1,00] | 0,948 ± 0,064 [0,88–1,00] | 0,935 ± 0,066 [0,86–1,00] | 0,995 ± 0,012 [0,98–1,00] |
+| TabPFN | 0,961 ± 0,050 [0,90–1,00] | 0,959 ± 0,059 [0,89–1,00] | 0,944 ± 0,084 [0,85–1,00] | 0,952 ± 0,105 [0,84–1,00] | 0,965 ± 0,052 [0,91–1,00] | 0,943 ± 0,075 [0,86–1,00] | 0,994 ± 0,012 [0,98–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| MLP | 223 | 12 | 5 | 120 |
+| TabPFN | 227 | 8 | 6 | 119 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- MLP: {"{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 10}": 7, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 10}": 7, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 50}": 3}
+- TabPFN: {"{'select__k': 200}": 13, "{'select__k': 10}": 8, "{'select__k': 50}": 4}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| MLP | 10,3 | 0 / 25 |
+| TabPFN | 8,8 | 0 / 25 |
+
+### 16c. Golub: bonus modeller vs ana yöntemler (aynı 25 kat)
+
+| Bonus (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |
+|---|---|---|---|---|
+| MLP | ElasticNet-LR | -0,001 | -0,04 | 1,000 |
+| MLP | SVM | -0,007 | -0,45 | 1,000 |
+| MLP | RandomForest | 0,008 | 0,28 | 1,000 |
+| TabPFN | ElasticNet-LR | 0,004 | 0,25 | 1,000 |
+| TabPFN | SVM | -0,002 | -0,12 | 1,000 |
+| TabPFN | RandomForest | 0,013 | 0,51 | 1,000 |
+
+### 16d. MILE nested CV
+
+25 dış kat; ana yöntemlerle aynı katlar.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| MLP | 0,978 ± 0,014 [0,96–0,99] | 0,979 ± 0,013 [0,96–0,99] | 0,966 ± 0,028 [0,93–1,00] | 0,983 ± 0,012 [0,97–1,00] | 0,974 ± 0,022 [0,95–1,00] | 0,974 ± 0,016 [0,96–0,99] | 0,996 ± 0,004 [0,99–1,00] |
+| TabPFN | 0,983 ± 0,010 [0,97–0,99] | 0,983 ± 0,010 [0,97–0,99] | 0,976 ± 0,014 [0,96–0,99] | 0,983 ± 0,013 [0,97–1,00] | 0,982 ± 0,011 [0,97–0,99] | 0,979 ± 0,011 [0,97–0,99] | 0,998 ± 0,002 [1,00–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| MLP | 3653 | 97 | 46 | 2664 |
+| TabPFN | 3684 | 66 | 46 | 2664 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- MLP: {"{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 200}": 10, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 200}": 5, "{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.01, 'select__k': 200}": 3}
+- TabPFN: {"{'select__k': 200}": 23, "{'select__k': 50}": 2}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| MLP | 15,3 | 0 / 25 |
+| TabPFN | 29,4 | 0 / 25 |
+
+### 16e. MILE: bonus modeller vs ana yöntemler (aynı 25 kat)
+
+| Bonus (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |
+|---|---|---|---|---|
+| MLP | ElasticNet-LR | -0,007 | -1,24 | 1,000 |
+| MLP | SVM | -0,005 | -0,83 | 1,000 |
+| MLP | RandomForest | 0,001 | 0,15 | 1,000 |
+| TabPFN | ElasticNet-LR | -0,003 | -0,69 | 1,000 |
+| TabPFN | SVM | -0,001 | -0,25 | 1,000 |
+| TabPFN | RandomForest | 0,005 | 1,33 | 1,000 |
+
+### 16f. Aktarım (veri seti içi z-skor)
+
+**Golub → MILE**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| MLP | 0,942 ± 0,007 [0,93–0,95] | 0,946 ± 0,008 [0,94–0,96] | 0,900 ± 0,011 [0,88–0,92] | 0,969 ± 0,021 [0,96–0,98] | 0,922 ± 0,011 [0,91–0,94] | 0,933 ± 0,008 [0,92–0,95] | 0,984 ± 0,001 [0,98–0,99] |
+| TabPFN | 0,964 ± 0,001 [0,95–0,97] | 0,962 ± 0,001 [0,95–0,97] | 0,966 ± 0,001 [0,95–0,98] | 0,948 ± 0,003 [0,93–0,97] | 0,976 ± 0,001 [0,96–0,99] | 0,957 ± 0,001 [0,94–0,97] | 0,991 ± 0,000 [0,99–1,00] |
+
+**MILE → Golub**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| MLP | 0,944 ± 0,020 [0,89–0,98] | 0,944 ± 0,025 [0,90–0,98] | 0,901 ± 0,021 [0,78–0,99] | 0,944 ± 0,046 [0,88–1,00] | 0,945 ± 0,012 [0,87–1,00] | 0,922 ± 0,029 [0,85–0,98] | 0,978 ± 0,007 [0,94–1,00] |
+| TabPFN | 0,956 ± 0,006 [0,90–1,00] | 0,955 ± 0,009 [0,90–1,00] | 0,922 ± 0,001 [0,80–1,00] | 0,952 ± 0,018 [0,86–1,00] | 0,957 ± 0,000 [0,89–1,00] | 0,937 ± 0,009 [0,85–1,00] | 0,980 ± 0,003 [0,94–1,00] |
+
+### 16g. MLP kayıp eğrileri
+
+- Golub, ayar `{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 10}`: en iyi epoch medyanı 488
+- MILE, ayar `{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 200}`: en iyi epoch medyanı 200
+
+### 16h. Ablasyon: MLP epoch sınırı (300 → 1000)
+
+| Veri | Sınır | BalAcc (ort ± std) | AUC | En iyi epoch medyanı (kayıp eğrisi) |
+|---|---|---|---|---|
+| golub | 300 | 0,952 ± 0,049 | 0,995 | 300 |
+| golub | 1000 | 0,954 ± 0,050 | 0,995 | 488 |
+| mile | 300 | 0,979 ± 0,012 | 0,996 | 200 |
+| mile | 1000 | 0,979 ± 0,013 | 0,996 | 200 |
+
+Üretilen dosyalar: `figures/fig20_tum_yontemler.pdf`, `figures/fig21_mlp_kayip.pdf`, `figures/fig20_tum_yontemler_en.pdf`, `figures/fig21_mlp_kayip_en.pdf`

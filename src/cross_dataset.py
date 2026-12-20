@@ -41,17 +41,18 @@ def zscore_within(X):
     return (X - X.mean(axis=0)) / np.where(sd > 0, sd, 1.0)
 
 
-def run_transfer(X_src, y_src, X_tgt, y_tgt, tgt_ids, direction, within_z=True, seeds=SEEDS):
+def run_transfer(X_src, y_src, X_tgt, y_tgt, tgt_ids, direction, within_z=True, seeds=SEEDS,
+                 models_fn=get_models, n_jobs=-1):
     """Kaynak veri setinde iç CV ile model seç, hedef veri setinin tamamında tek seferde ölç.
     Hedefteki hiçbir hasta (ne etiketi ne değeri) ayar seçimine girmiyor; z-skor açıksa yalnızca
     hedefin kendi gen ortalaması/std'si kullanılıyor."""
     if within_z:
         X_src, X_tgt = zscore_within(X_src), zscore_within(X_tgt)
     folds, preds = [], []
-    for name in get_models():
+    for name in models_fn():
         for seed in seeds:
-            clf, grid = get_models(seed)[name]
-            gs = _search(clf, grid, seed, dataset="mile")  # kırpma/log yok; filtre yalnız sabit genleri atar
+            clf, grid = models_fn(seed)[name]
+            gs = _search(clf, grid, seed, dataset="mile", n_jobs=n_jobs)  # kırpma/log yok; filtre yalnız sabit genleri atar
             elapsed, not_conv = _fit(gs, X_src, y_src)
             y_pred, y_score = gs.predict(X_tgt), continuous_score(gs, X_tgt)
             folds.append({"direction": direction, "within_z": within_z, "method": name, "seed": seed,

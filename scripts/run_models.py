@@ -17,7 +17,11 @@ from sklearn.model_selection import ParameterGrid
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 sys.stdout.reconfigure(encoding="utf-8")
 from src.config import RESULTS, ROOT, SEEDS
+from src.bonus_models import BONUS_JOBS, bonus_models_fn, mlp_loss_curves
 from src.cross_dataset import load_common, run_transfer
+from src.interpret import most_chosen_params
+from src.stats_compare import corrected_ttest
+from statsmodels.stats.multitest import multipletests
 from src.experiments import run_fixed_split, run_nested_cv
 from src.leakage_check import fit_only_on_train_test, random_label_test
 from src.load_golub import load_all
@@ -26,8 +30,8 @@ from src.model_report import (chosen_params, confusion_totals, fixed_summary, md
 from src.ablation import K_CURVE, VARIANTS, run_k_curve, run_preproc_ablation
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
-from src.model_plots import (plot_confusion, plot_cv_box, plot_hparam, plot_importance, plot_k_curve,
-                             plot_learning, plot_roc_pr, plot_transfer)
+from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, plot_hparam, plot_importance,
+                             plot_k_curve, plot_learning, plot_loss_curves, plot_roc_pr, plot_transfer)
 from src.models import get_models
 from src.stats_compare import mcnemar_tests, nested_tests
 
@@ -216,6 +220,25 @@ def section_transfer(tf, tp):
     return lines
 
 
+def bonus_vs_main(main, bonus, title):
+    """Her bonus modeli her ana yöntemle aynı 25 dış katta karşılaştır (düzeltmeli t, Holm)."""
+    rows = []
+    for b in bonus.method.unique():
+        for m in main.method.unique():
+            A = bonus[bonus.method == b].sort_values(["seed", "fold"])
+            B = main[main.method == m].sort_values(["seed", "fold"])
+            assert (A[["seed", "fold"]].values == B[["seed", "fold"]].values).all()  # aynı katlar mı
+            t, p = corrected_ttest(A.balanced_accuracy.values, B.balanced_accuracy.values,
+                                   A.n_train.mean(), A.n_test.mean())
+            rows.append((b, m, (A.balanced_accuracy.values - B.balanced_accuracy.values).mean(), t, p))
+    df = pd.DataFrame(rows, columns=["A", "B", "diff", "t", "p"])
+    df["p_holm"] = multipletests(df.p, method="holm")[1]
+    lines = [title, "", "| Bonus (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |",
+             "|---|---|---|---|---|"]
+    lines += [f"| {r.A} | {r.B} | {tr_num(r.diff)} | {tr_num(r.t, 2)} | {p_fmt(r.p_holm)} |" for r in df.itertuples()]
+    return lines + [""]
+
+
 def p_fmt(p):
     return "<0,001" if p < 0.001 else tr_num(p)
 
@@ -329,6 +352,63 @@ def main():
     for lang in ("tr", "en"):
         figs += [plot_cv_box(mf, "fig16_mile_cv_kutu", lang), plot_roc_pr(mp, "fig17_mile_roc_pr", lang),
                  plot_confusion(mf, "fig18_mile_karisiklik", lang), plot_transfer(tf, "fig19_aktarim", lang)]
+    md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
+
+    # ---- Bonus modeller (B1 MLP, B2 TabPFN): aynı protokol, aynı dış katlar ----
+    bf, bfp, bn, bnp, bm, bmp, btf, btp = ([] for _ in range(8))
+    for name in BONUS_JOBS:
+        fn, nj = bonus_models_fn(name), BONUS_JOBS[name]
+        a, b, _ = cached(f"bonus_{name}_golub_fixed", lambda: run_fixed_split(Xv, yv, is_train, ids, models_fn=fn, n_jobs=nj))
+        bf.append(a); bfp.append(b)
+        a, b, _ = cached(f"bonus_{name}_golub_nested", lambda: run_nested_cv(Xv, yv, ids, models_fn=fn, n_jobs=nj))
+        bn.append(a); bnp.append(b)
+        a, b, _ = cached(f"bonus_{name}_mile_nested", lambda: run_nested_cv(Xm, ym, mid, dataset="mile", models_fn=fn, n_jobs=nj))
+        bm.append(a); bmp.append(b)
+        tp_ = [RESULTS / f"bonus_{name}_transfer_folds.csv", RESULTS / f"bonus_{name}_transfer_preds.csv"]
+        if FORCE or not all(p.exists() for p in tp_):
+            print(f"bonus {name} aktarım: hesaplanıyor...")
+            r1 = run_transfer(Xg, yg, Xm, ym, mid, "g2m", models_fn=fn, n_jobs=nj)
+            r2 = run_transfer(Xm, ym, Xg, yg, gid, "m2g", models_fn=fn, n_jobs=nj)
+            pd.concat([r1[0], r2[0]]).to_csv(tp_[0], index=False); pd.concat([r1[1], r2[1]]).to_csv(tp_[1], index=False)
+        btf.append(pd.read_csv(tp_[0])); btp.append(pd.read_csv(tp_[1]))
+    bf, bfp, bn, bnp, bm, bmp, btf, btp = map(lambda l: pd.concat(l, ignore_index=True), (bf, bfp, bn, bnp, bm, bmp, btf, btp))
+
+    md += ["## 16. Bonus modeller: B1 (MLP) ve B2 (TabPFN v2)", "",
+           "Aynı Pipeline (filtre → z-skor → Welch k gen), aynı arama mantığı (iç CV, BalAcc → AUC), aynı dış katlar, "
+           "aynı metrikler (`src/bonus_models.py`). MLP: 2 gizli katman, dropout, AdamW weight decay, eğitim katının "
+           "içinden ayrılan %20 ile erken durdurma. TabPFN: önceden eğitilmiş tablo transformer'ı, yalnız k aranıyor.", ""]
+    md += section_results("### 16a. Golub 38/34", fixed_summary(bf, bfp), bf, "38'de seçim, 34'te tek ölçüm; 5 seed.")
+    md += section_results("### 16b. Golub nested CV", nested_summary(bn), bn, "25 dış kat; ana yöntemlerle aynı katlar.")
+    md += bonus_vs_main(nf, bn, "### 16c. Golub: bonus modeller vs ana yöntemler (aynı 25 kat)")
+    md += section_results("### 16d. MILE nested CV", nested_summary(bm), bm, "25 dış kat; ana yöntemlerle aynı katlar.")
+    md += bonus_vs_main(mf, bm, "### 16e. MILE: bonus modeller vs ana yöntemler (aynı 25 kat)")
+    md += ["### 16f. Aktarım (veri seti içi z-skor)", ""]
+    for d, lab in [("g2m", "Golub → MILE"), ("m2g", "MILE → Golub")]:
+        md += [f"**{lab}**", "", md_table(fixed_summary(btf[btf.direction == d], btp[btp.direction == d])), ""]
+
+    mlp_g = most_chosen_params(bn, "MLP"); mlp_m = most_chosen_params(bm, "MLP")
+    lcg = cached_df("bonus_mlp_loss_golub", lambda: mlp_loss_curves(Xv, yv, mlp_g, SEEDS))
+    lcm = cached_df("bonus_mlp_loss_mile", lambda: mlp_loss_curves(Xm, ym, mlp_m, SEEDS, dataset="mile"))
+    md += ["### 16g. MLP kayıp eğrileri", "",
+           f"- Golub, ayar `{mlp_g}`: en iyi epoch medyanı {int(lcg.groupby(['seed','fold']).best_epoch.first().median())}",
+           f"- MILE, ayar `{mlp_m}`: en iyi epoch medyanı {int(lcm.groupby(['seed','fold']).best_epoch.first().median())}", ""]
+    old_dir = RESULTS / "ablation_mlp_300epoch"
+    if (old_dir / "bonus_MLP_golub_nested_folds.csv").exists():
+        md += ["### 16h. Ablasyon: MLP epoch sınırı (300 → 1000)", "",
+               "| Veri | Sınır | BalAcc (ort ± std) | AUC | En iyi epoch medyanı (kayıp eğrisi) |", "|---|---|---|---|---|"]
+        for ds, new_f, lc_new in [("golub", bn, lcg), ("mile", bm, lcm)]:
+            o = pd.read_csv(old_dir / f"bonus_MLP_{ds}_nested_folds.csv")
+            ol = pd.read_csv(old_dir / f"bonus_mlp_loss_{ds}.csv")
+            nw = new_f[new_f.method == "MLP"]
+            for lab, f, l in [("300", o, ol), ("1000", nw, lc_new)]:
+                md.append(f"| {ds} | {lab} | {ms(f.balanced_accuracy)} | {tr_num(f.roc_auc.mean())} | "
+                          f"{int(l.groupby(['seed','fold']).best_epoch.first().median())} |")
+        md.append("")
+
+    figs = []
+    for lang in ("tr", "en"):
+        figs += [plot_all_methods_box(pd.concat([nf, bn]), pd.concat([mf, bm]), "fig20_tum_yontemler", lang),
+                 plot_loss_curves(lcg, lcm, "fig21_mlp_kayip", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
     REPORT.write_text("\n".join(md), encoding="utf-8")
