@@ -252,3 +252,34 @@ MILE alt sınıfları:
 | AS3, Golub sınıf oranı (doğrulama) | %65 ALL / %35 AML | `src/validate_golub.py` |
 
 LaTeX taslağı: `reports/eda_latex_taslak.tex`
+
+## 10. Üçüncü veri seti (B4): GSE7186
+
+Andersson ve ark. (2007), Leukemia 21:1198–1203; GEO GSE7186, platform GPL4861 (27K cDNA, iki kanal, referans: Stratagene Universal Human Reference RNA). Değerler gönderenlerce lowess ile normalize edilmiş, gen bazında merkezlenmiş log oranlar. Aynı gene düşen problar (çoğunlukla aynı klonun kopya noktaları) ortalanarak gen düzeyine indirildi.
+
+| Bulgu | Sayı | Kaynak |
+|---|---|---|
+| Hasta (ALL / AML); 6 sağlıklı kemik iliği atıldı | 121 (98 / 23) | `src/eda_gse7186.py` |
+| ALL içinde B-soy / T-ALL | 87 / 11 | `src/eda_gse7186.py` |
+| 11q23/MLL hasta (bunların AML olanı) | 12 (10) | `src/eda_gse7186.py` |
+| Prob sayısı (GPL4861, iki kanallı cDNA) | 21370 | `src/eda_gse7186.py` |
+| Eksik değer oranı (prob düzeyi) / INF | %7.19 / 0 | `figures/fig08d_gse7186_eda.pdf` |
+| Hiç eksiği olmayan prob / eksiği %20'den fazla prob | 9286 / 2841 | `src/eda_gse7186.py` |
+| Hasta başına eksik oranı (en az / medyan / en çok) | %1.00 / %6.60 / %24.28 | `figures/fig08d_gse7186_eda.pdf` |
+| Eksik oranı ALL vs AML (Mann–Whitney p) | 0.43 | `figures/fig08d_gse7186_eda.pdf` |
+| Değer aralığı (log oranı) / %1–%99 yüzdelik | -10.64 – 9.56 / -2.50 – 2.38 | `figures/fig08d_gse7186_eda.pdf` |
+| Hasta medyanları aralığı | -0.122 – 0.065 | `src/eda_gse7186.py` |
+| Gen ortalamalarının |değer| medyanı (gen bazında merkezlenmiş mi?) | 0.050 | `src/eda_gse7186.py` |
+| Anotasyondaki prob / sembolsüz / çok genli | 27498 / 8997 / 1385 | `src/eda_gse7186.py` |
+| Kullanılan prob → gen sayısı | 14705 → 9677 | `src/eda_gse7186.py` |
+| Birden fazla probu olan gen / gen başına en çok prob | 3546 / 8 | `src/eda_gse7186.py` |
+| Gen düzeyinde eksik oranı (kopya noktalar ortalandıktan sonra) | %4.36 | `src/eda_gse7186.py` |
+| Golub–MILE ortak gen / üç veri setinde ortak gen | 4975 / 3356 | `src/eda_gse7186.py` |
+| PCA: PC1 / PC2 açıklanan varyans | %10.83 / %6.87 | `figures/fig08d_gse7186_eda.pdf` |
+| PC1'de ALL vs AML (Mann–Whitney p) / sınıf siluet skoru | 5.9e-13 / 0.41 | `figures/fig08d_gse7186_eda.pdf` |
+| FDR < 0,05 anlamlı gen (tüm hastalar, betimleyici) | 4639 | `src/eda_gse7186.py` |
+| En anlamlı 10 gen | INOC1, PCBD1, NPY, NPR1, C17orf58, CTSC, TERF2, CD33, SELPLG, KHDRBS3 | `src/eda_gse7186.py` |
+| Üç sette ortak genlerde Golub eğitimde anlamlı gen | 365 | `figures/fig08d_gse7186_eda.pdf` |
+| Aynı yön oranı: bütün ortak genler / Golub'da anlamlılar | %58.91 / %80.55 | `figures/fig08d_gse7186_eda.pdf` |
+| Golub'da anlamlı, GSE7186'da aynı yönde ve anlamlı | 220 | `figures/fig08d_gse7186_eda.pdf` |
+| Golub eğitim t ile GSE7186 t arasında Spearman ρ | 0.38 | `figures/fig08d_gse7186_eda.pdf` |

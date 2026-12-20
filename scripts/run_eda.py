@@ -12,6 +12,7 @@ from src.eda_batch import batch
 from src.eda_compare import compare
 from src.eda_degenes import FC, FDR, TOP, degenes
 from src.eda_dimred import dimred
+from src.eda_gse7186 import gse7186_eda
 from src.eda_distribution import distribution
 from src.eda_mile import mile_eda
 from src.eda_quality import HIGH, LOW, quality
@@ -280,6 +281,47 @@ def step1() -> list[str]:
     return lines
 
 
+def step10() -> list[str]:
+    """B4: üçüncü veri seti GSE7186 (Andersson ve ark. 2007). Final aşamasında eklendi."""
+    r = gse7186_eda()
+    src, fig = "`src/eda_gse7186.py`", f"`{r['fig']}`"
+    rows = [
+        ("Hasta (ALL / AML); 6 sağlıklı kemik iliği atıldı", f"{r['n']} ({r['n_all']} / {r['n_aml']})", src),
+        ("ALL içinde B-soy / T-ALL", f"{r['n_ball']} / {r['n_tall']}", src),
+        ("11q23/MLL hasta (bunların AML olanı)", f"{r['n_mll']} ({r['n_mll_aml']})", src),
+        ("Prob sayısı (GPL4861, iki kanallı cDNA)", r["n_probes"], src),
+        ("Eksik değer oranı (prob düzeyi) / INF", f"{pct(100 * r['missing'])} / {r['n_inf']}", fig),
+        ("Hiç eksiği olmayan prob / eksiği %20'den fazla prob", f"{r['genes_no_missing']} / {r['genes_missing_gt20']}", src),
+        ("Hasta başına eksik oranı (en az / medyan / en çok)",
+         f"{pct(100 * r['sample_missing_min'])} / {pct(100 * r['sample_missing_med'])} / {pct(100 * r['sample_missing_max'])}", fig),
+        ("Eksik oranı ALL vs AML (Mann–Whitney p)", f"{r['miss_mw_p']:.2f}", fig),
+        ("Değer aralığı (log oranı) / %1–%99 yüzdelik", f"{r['vmin']:.2f} – {r['vmax']:.2f} / {r['q01']:.2f} – {r['q99']:.2f}", fig),
+        ("Hasta medyanları aralığı", f"{r['sample_median_min']:.3f} – {r['sample_median_max']:.3f}", src),
+        ("Gen ortalamalarının |değer| medyanı (gen bazında merkezlenmiş mi?)", f"{r['gene_mean_abs_median']:.3f}", src),
+        ("Anotasyondaki prob / sembolsüz / çok genli", f"{r['map_n_annot']} / {r['map_n_empty']} / {r['map_n_multi']}", src),
+        ("Kullanılan prob → gen sayısı", f"{r['map_n_probes_used']} → {r['map_n_genes']}", src),
+        ("Birden fazla probu olan gen / gen başına en çok prob", f"{r['map_n_genes_multi_probe']} / {r['map_max_probes_per_gene']}", src),
+        ("Gen düzeyinde eksik oranı (kopya noktalar ortalandıktan sonra)", pct(100 * r["gene_missing"]), src),
+        ("Golub–MILE ortak gen / üç veri setinde ortak gen", f"{r['n_common_golub_mile']} / {r['n_common3']}", src),
+        ("PCA: PC1 / PC2 açıklanan varyans", f"{pct(r['pc1'])} / {pct(r['pc2'])}", fig),
+        ("PC1'de ALL vs AML (Mann–Whitney p) / sınıf siluet skoru", f"{r['pc1_mw_p']:.1e} / {r['sil_class']:.2f}", fig),
+        ("FDR < 0,05 anlamlı gen (tüm hastalar, betimleyici)", r["n_sig"], src),
+        ("En anlamlı 10 gen", ", ".join(r["top10"]), src),
+        ("Üç sette ortak genlerde Golub eğitimde anlamlı gen", r["golub_sig3"], fig),
+        ("Aynı yön oranı: bütün ortak genler / Golub'da anlamlılar", f"{pct(r['same_dir_all3'])} / {pct(r['same_dir_sig3'])}", fig),
+        ("Golub'da anlamlı, GSE7186'da aynı yönde ve anlamlı", r["same_dir_sig3_gse_sig"], fig),
+        ("Golub eğitim t ile GSE7186 t arasında Spearman ρ", f"{r['rho_t3']:.2f}", fig),
+    ]
+    lines = ["## 10. Üçüncü veri seti (B4): GSE7186", "",
+             "Andersson ve ark. (2007), Leukemia 21:1198–1203; GEO GSE7186, platform GPL4861 (27K cDNA, iki kanal, "
+             "referans: Stratagene Universal Human Reference RNA). Değerler gönderenlerce lowess ile normalize edilmiş, "
+             "gen bazında merkezlenmiş log oranlar. Aynı gene düşen problar (çoğunlukla aynı klonun kopya noktaları) "
+             "ortalanarak gen düzeyine indirildi.", "",
+             "| Bulgu | Sayı | Kaynak |", "|---|---|---|"]
+    lines += [f"| {k} | {v} | {s} |" for k, v, s in rows]
+    return lines + [""]
+
+
 if __name__ == "__main__":
     # Windows konsolu Türkçe karakterleri ve bazı matematik işaretlerini bozuyor, o yüzden çıktıyı UTF-8 yapıyoruz
     sys.stdout.reconfigure(encoding="utf-8")
@@ -294,6 +336,7 @@ if __name__ == "__main__":
     md += step8()
     # 9. adım: bütün adımların sonuçlarından özet ve LaTeX taslağı. Sayılar R sözlüğünden geliyor.
     md += summary_md(R)
+    md += step10()
     REPORT.parent.mkdir(exist_ok=True)
     REPORT.write_text("\n".join(md), encoding="utf-8")
     LATEX.write_text(latex(R), encoding="utf-8")

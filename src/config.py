@@ -15,6 +15,7 @@ RESULTS = ROOT / "results"  # model deneylerinin tabloları (csv) buraya
 
 GOLUB_DIR = RAW / "golub"
 MILE_DIR = RAW / "mile"
+GSE7186_DIR = RAW / "gse7186"  # B4: üçüncü veri seti (Andersson ve ark. 2007, cDNA)
 
 # ALL'a 0, AML'ye 1 diyoruz; derste verilen modülde de böyleydi
 LABEL_MAP = {"ALL": 0, "AML": 1}

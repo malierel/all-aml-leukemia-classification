@@ -39,7 +39,7 @@ MILE matrisinde 54.675 prob bulunmaktadır; bunların 45'i (tamamı AFFX kontrol
 \subsection{Betimsel İstatistikler ve Dönüşüm}
 Sınıf dağılımı iki veri setinde de dengesizdir: Golub'da 47 ALL ve 25 AML (\%65,3 ALL), MILE'da 750 ALL ve 542 AML (\%58,0 ALL) bulunmaktadır. Golub test setinde AML oranı eğitim setinden yüksektir (\%28,9 ve \%41,2). MILE'da AML grubunun 351'i tek bir alt sınıfa (normal karyotip ve diğer anomaliler) aittir.
 
-Ham ifade değerleri aşırı sağa çarpıktır (çarpıklık 7,08). Dudoit ve ark.~\cite{dudoit2002} izlenerek değerler 20--16.000 aralığına kırpılmış ve log$_2$ dönüşümü uygulanmıştır; çarpıklık 0,55'e inmiştir (Şekil~\ref{fig:dagilim}). Değerlerin \%32,72'si alt sınıra kırpılmaktadır. Dönüşümden sonra da hastalar arasında ölçek farkı sürmektedir: hasta medyanları 6,09--7,65 aralığında, en uç iki hastanın ortalamaları arasında yaklaşık 2,03 kat fark vardır. ALL ve AML ortalamaları neredeyse aynı olduğundan (6,965 ve 6,985) bu fark teknik kaynaklıdır.
+Ham ifade değerleri aşırı sağa çarpıktır (çarpıklık 7,08). Dudoit ve ark.~\cite{dudoit2002}'nın ön işlemesi uyarlanarak (alt sınır 100 yerine 20, log$_{10}$ yerine log$_2$) değerler 20--16.000 aralığına kırpılmış ve log$_2$ dönüşümü uygulanmıştır; çarpıklık 0,55'e inmiştir (Şekil~\ref{fig:dagilim}). Değerlerin \%32,72'si alt sınıra kırpılmaktadır. Dönüşümden sonra da hastalar arasında ölçek farkı sürmektedir: hasta medyanları 6,09--7,65 aralığında, en uç iki hastanın ortalamaları arasında yaklaşık 2,03 kat fark vardır. ALL ve AML ortalamaları neredeyse aynı olduğundan (6,965 ve 6,985) bu fark teknik kaynaklıdır.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig03a_dagilim_ham_log.pdf}
@@ -93,12 +93,12 @@ Yalnızca eğitim setinde (38 hasta), iki sınıfta da sabit olan 476 gen çıka
 Test setinde AML oranı daha yüksek olduğundan (\%28,9 ve \%41,2) eğitim--test karşılaştırması yalnızca ALL hastaları arasında yapılmıştır. Test hastalarının genel ifade düzeyi her iki sınıfta da biraz daha düşüktür ve ALL hastalarının PCA'sında PC2 setleri ayırmaktadır (p = $4{,}3 \times 10^{-4}$). Gen bazında KS testinde 834 gen $p<0{,}05$ vermektedir (şans eseri beklenen 245), ancak FDR sonrası yalnızca 22 gen anlamlı kalmaktadır; her hasta kendi medyanına göre ortalandığında bu sayı 2'ye düşmektedir. Batch farkı zayıf, yaygın ve büyük ölçüde ölçek kaymasından kaynaklıdır.
 
 Golub ve MILE ortak 4.975 gen üzerinde karşılaştırılmıştır. MILE 750 ALL ve 542 AML hastası içermekte ve quantile normalize edilmiş 0--1 ölçeğinde yayımlanmaktadır. Ham değerler doğrudan birleştirildiğinde PC1 varyansın \%97,2'sini açıklamakta ve yalnızca veri setini ayırmaktadır (veri seti siluet 0,99, sınıf siluet -0,00). Her gen kendi veri seti içinde z-skora çevrildiğinde veri seti farkı kaybolmakta, ALL/AML ayrımı ise iki veri setinde de aynı yönde ortaya çıkmaktadır (Şekil~\ref{fig:birlesik}). Golub eğitim setinde anlamlı bulunan genlerin \%86,0'ı MILE'da da aynı yönde farklıdır (tüm genlerde bu oran \%59,7); en anlamlı 50 genin 47'si tutarlıdır. Ters yönde çıkan genler (CDC25A, DYNLL1, UBE2V2) arasındaki CDC25A, Golub eğitim--test karşılaştırmasında da batch farkı gösteren tek ``en iyi 50'' genidir (Şekil~\ref{fig:yon}).
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{fig08b_birlesik_pca.pdf}
-\caption{Golub ve MILE ortak genlerde birleşik PCA: (a) ham değerler, (b)--(c) gen bazında veri seti içi z-skor.}
+\includegraphics[width=\columnwidth]{fig08b_birlesik_pca.pdf}
+\caption{Golub ve MILE ortak genlerde birleşik PCA: (a) ham değerler, veri setine göre; (b) gen bazında veri seti içi z-skor, sınıfa göre.}
 \label{fig:birlesik}
-\end{figure*}
+\end{figure}
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig08c_yon_tutarliligi.pdf}
