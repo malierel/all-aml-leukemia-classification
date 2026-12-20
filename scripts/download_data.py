@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from src.config import GOLUB_DIR, MILE_DIR
+from src.config import GOLUB_DIR, GSE7186_DIR, MILE_DIR
 
 # Her dosya için: (klasör, dosya adı, nereden ve nasıl indirileceği)
 FILES = [
@@ -26,6 +26,11 @@ FILES = [
      "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GPL570 sayfasının altındaki 'Download full table'"),
     (MILE_DIR, "GPL80-30376.txt",
      "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GPL80 sayfasının altındaki 'Download full table'"),
+    # B4: üçüncü veri seti (cDNA). Bunun anotasyonunu GEO'nun hazır .annot dosyasından alıyoruz, adı sabit.
+    (GSE7186_DIR, "GSE7186_series_matrix.txt.gz",
+     "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE7nnn/GSE7186/matrix/ (sıkıştırılmış haliyle bırakın)"),
+    (GSE7186_DIR, "GPL4861.annot.gz",
+     "https://ftp.ncbi.nlm.nih.gov/geo/platforms/GPL4nnn/GPL4861/annot/ (sıkıştırılmış haliyle bırakın)"),
 ]
 
 

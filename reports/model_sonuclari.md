@@ -509,132 +509,6 @@ En sık seçilen ayarlar (seçilme sayısı):
 
 Üretilen dosyalar: `figures/fig20_tum_yontemler.pdf`, `figures/fig21_mlp_kayip.pdf`, `figures/fig20_tum_yontemler_en.pdf`, `figures/fig21_mlp_kayip_en.pdf`
 
-## 19. B4: GSE7186 nested CV (121 hasta, 9677 gen)
-
-Aynı yöntemler, arama uzayı ve protokol (5 katlı dış CV × 5 seed, iç 5 katlı CV). Pipeline: medyan imputasyon (eğitim katından) → sabit gen filtresi → ölçekleme → Welch k gen → model. Kırpma/log yok (veri log oranı). Köşeli parantez: Nadeau–Bengio düzeltmeli %95 Gİ.
-
-| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
-|---|---|---|---|---|---|---|---|
-| ElasticNet-LR | 0,977 ± 0,027 [0,95–1,00] | 0,986 ± 0,017 [0,97–1,00] | 0,901 ± 0,111 [0,78–1,00] | 1,000 ± 0,000 [1,00–1,00] | 0,971 ± 0,033 [0,93–1,00] | 0,944 ± 0,064 [0,87–1,00] | 1,000 ± 0,002 [1,00–1,00] |
-| SVM | 0,982 ± 0,038 [0,94–1,00] | 0,982 ± 0,037 [0,94–1,00] | 0,948 ± 0,118 [0,82–1,00] | 0,982 ± 0,063 [0,91–1,00] | 0,981 ± 0,047 [0,93–1,00] | 0,959 ± 0,077 [0,87–1,00] | 0,999 ± 0,004 [0,99–1,00] |
-| RandomForest | 0,977 ± 0,032 [0,94–1,00] | 0,946 ± 0,075 [0,86–1,00] | 0,984 ± 0,055 [0,92–1,00] | 0,896 ± 0,150 [0,73–1,00] | 0,996 ± 0,014 [0,98–1,00] | 0,930 ± 0,101 [0,82–1,00] | 0,999 ± 0,005 [0,99–1,00] |
-
-Toplam karışıklık matrisi (pozitif = AML):
-
-| Yöntem | TN | FP | FN | TP |
-|---|---|---|---|---|
-| ElasticNet-LR | 476 | 14 | 0 | 115 |
-| SVM | 481 | 9 | 2 | 113 |
-| RandomForest | 488 | 2 | 12 | 103 |
-
-En sık seçilen ayarlar (seçilme sayısı):
-
-- ElasticNet-LR: {"{'clf__C': 1.0, 'clf__l1_ratio': 0.1, 'select__k': 50}": 7, "{'clf__C': 0.1, 'clf__l1_ratio': 0.5, 'select__k': 200}": 5, "{'clf__C': 1.0, 'clf__l1_ratio': 0.5, 'select__k': 50}": 2}
-- SVM: {"{'clf__C': 0.01, 'clf__kernel': 'linear', 'select__k': 200}": 9, "{'clf__C': 0.1, 'clf__kernel': 'linear', 'select__k': 50}": 4, "{'clf__C': 0.01, 'clf__kernel': 'linear', 'select__k': 50}": 4}
-- RandomForest: {"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1, 'select__k': 50}": 6, "{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1, 'select__k': 10}": 5, "{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 3, 'select__k': 50}": 5}
-
-| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
-|---|---|---|
-| ElasticNet-LR | 6,9 | 0 / 25 |
-| SVM | 5,6 | 0 / 25 |
-| RandomForest | 4,2 | 0 / 25 |
-
-### 19a. GSE7186 istatistiksel karşılaştırma (Nadeau–Bengio t, Friedman, Wilcoxon; Holm)
-
-**balanced_accuracy** — Friedman χ² = 4,68, p = 0,096
-
-| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
-|---|---|---|---|---|---|---|
-| ElasticNet-LR | SVM | 0,004 | 3 / 6 / 16 | 0,22 | 0,984 | 0,532 |
-| ElasticNet-LR | RandomForest | 0,040 | 10 / 5 / 10 | 1,00 | 0,984 | 0,172 |
-| SVM | RandomForest | 0,036 | 10 / 3 / 12 | 0,78 | 0,984 | 0,172 |
-
-**roc_auc** — Friedman χ² = 1,20, p = 0,549
-
-| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
-|---|---|---|---|---|---|---|
-| ElasticNet-LR | SVM | 0,001 | 2 / 0 / 23 | 0,53 | 1,000 | 1,000 |
-| ElasticNet-LR | RandomForest | 0,001 | 2 / 1 / 22 | 0,30 | 1,000 | 1,000 |
-| SVM | RandomForest | -0,000 | 2 / 3 / 20 | -0,03 | 1,000 | 1,000 |
-
-### 19b. Ablasyon: eksik değer doldurma (nested CV, aynı 25 kat)
-
-| Yöntem | Medyan (ana) | ortalama (modül) | KNN (k=5) |
-|---|---|---|---|
-| ElasticNet-LR | 0,986 ± 0,017 | 0,985 ± 0,020 | 0,986 ± 0,020 |
-| SVM | 0,982 ± 0,037 | 0,982 ± 0,037 | 0,980 ± 0,037 |
-| RandomForest | 0,946 ± 0,075 | 0,945 ± 0,076 | 0,950 ± 0,077 |
-
-Değerler dengeli doğruluk (ortalama ± std). Düzeltmeli t (alternatif − medyan):
-
-| Yöntem | İmputasyon | Ort. fark | p |
-|---|---|---|---|
-| ElasticNet-LR | ortalama (modül) | -0,001 | 0,832 |
-| ElasticNet-LR | KNN (k=5) | 0,000 | 0,995 |
-| SVM | ortalama (modül) | 0,000 | 1,000 |
-| SVM | KNN (k=5) | -0,002 | 0,925 |
-| RandomForest | ortalama (modül) | -0,001 | 0,956 |
-| RandomForest | KNN (k=5) | 0,004 | 0,865 |
-
-### 19c. Aktarım: Golub → GSE7186 ve MILE → GSE7186 (üç sette ortak 3356 gen, veri seti içi z-skor)
-
-Model seçimi kaynakta (iç 5 katlı CV), ölçüm GSE7186'nın 121 hastasında tek seferde; 5 seed. GSE7186 eksikleri kendi gen medyanıyla dolduruldu (etiketsiz).
-
-**Golub (72) → GSE7186 (121)**
-
-| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
-|---|---|---|---|---|---|---|---|
-| ElasticNet-LR | 0,929 ± 0,005 [0,88–0,97] | 0,956 ± 0,003 [0,93–0,98] | 0,728 ± 0,013 [0,57–0,87] | 1,000 ± 0,000 [1,00–1,00] | 0,912 ± 0,006 [0,86–0,96] | 0,843 ± 0,008 [0,73–0,93] | 0,998 ± 0,002 [0,99–1,00] |
-| SVM | 0,936 ± 0,004 [0,89–0,98] | 0,960 ± 0,002 [0,93–0,98] | 0,747 ± 0,011 [0,59–0,90] | 1,000 ± 0,000 [1,00–1,00] | 0,920 ± 0,005 [0,87–0,97] | 0,855 ± 0,007 [0,74–0,95] | 0,998 ± 0,001 [0,99–1,00] |
-| RandomForest | 0,955 ± 0,005 [0,92–0,99] | 0,969 ± 0,009 [0,94–0,99] | 0,814 ± 0,012 [0,66–0,95] | 0,991 ± 0,019 [0,97–1,00] | 0,947 ± 0,005 [0,90–0,99] | 0,894 ± 0,011 [0,79–0,97] | 0,996 ± 0,001 [0,99–1,00] |
-
-**MILE (1.292) → GSE7186 (121)**
-
-| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
-|---|---|---|---|---|---|---|---|
-| ElasticNet-LR | 0,926 ± 0,010 [0,88–0,97] | 0,954 ± 0,006 [0,93–0,98] | 0,720 ± 0,027 [0,57–0,86] | 1,000 ± 0,000 [1,00–1,00] | 0,908 ± 0,012 [0,85–0,96] | 0,837 ± 0,018 [0,72–0,93] | 0,999 ± 0,000 [0,99–1,00] |
-| SVM | 0,959 ± 0,010 [0,92–0,99] | 0,974 ± 0,006 [0,95–0,99] | 0,823 ± 0,035 [0,68–0,95] | 1,000 ± 0,000 [1,00–1,00] | 0,949 ± 0,012 [0,91–0,99] | 0,902 ± 0,021 [0,81–0,97] | 0,998 ± 0,001 [0,99–1,00] |
-| RandomForest | 0,967 ± 0,000 [0,93–0,99] | 0,980 ± 0,000 [0,96–1,00] | 0,852 ± 0,000 [0,70–0,96] | 1,000 ± 0,000 [1,00–1,00] | 0,959 ± 0,000 [0,92–0,99] | 0,920 ± 0,000 [0,83–0,98] | 0,999 ± 0,001 [1,00–1,00] |
-
-### 19d. GSE7186: bonus modeller (MLP, TabPFN v2) nested CV
-
-25 dış kat; ana yöntemlerle aynı katlar.
-
-| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
-|---|---|---|---|---|---|---|---|
-| MLP | 0,972 ± 0,037 [0,93–1,00] | 0,980 ± 0,028 [0,95–1,00] | 0,897 ± 0,134 [0,75–1,00] | 0,992 ± 0,040 [0,95–1,00] | 0,967 ± 0,046 [0,92–1,00] | 0,936 ± 0,081 [0,85–1,00] | 0,998 ± 0,004 [0,99–1,00] |
-| TabPFN | 0,978 ± 0,024 [0,95–1,00] | 0,965 ± 0,054 [0,91–1,00] | 0,956 ± 0,080 [0,87–1,00] | 0,942 ± 0,112 [0,82–1,00] | 0,988 ± 0,022 [0,96–1,00] | 0,942 ± 0,068 [0,87–1,00] | 0,999 ± 0,003 [0,99–1,00] |
-
-Toplam karışıklık matrisi (pozitif = AML):
-
-| Yöntem | TN | FP | FN | TP |
-|---|---|---|---|---|
-| MLP | 474 | 16 | 1 | 114 |
-| TabPFN | 484 | 6 | 7 | 108 |
-
-En sık seçilen ayarlar (seçilme sayısı):
-
-- MLP: {"{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 10}": 6, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 10}": 6, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 50}": 6}
-- TabPFN: {"{'select__k': 10}": 12, "{'select__k': 50}": 10, "{'select__k': 200}": 3}
-
-| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
-|---|---|---|
-| MLP | 9,9 | 0 / 25 |
-| TabPFN | 10,5 | 0 / 25 |
-
-### 19e. GSE7186: bonus modeller vs ana yöntemler (aynı 25 kat)
-
-| Bonus (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |
-|---|---|---|---|---|
-| MLP | ElasticNet-LR | -0,006 | -0,41 | 1,000 |
-| MLP | SVM | -0,002 | -0,12 | 1,000 |
-| MLP | RandomForest | 0,034 | 0,83 | 1,000 |
-| TabPFN | ElasticNet-LR | -0,021 | -0,66 | 1,000 |
-| TabPFN | SVM | -0,017 | -0,57 | 1,000 |
-| TabPFN | RandomForest | 0,019 | 0,38 | 1,000 |
-
-Üretilen dosyalar: `figures/fig23_gse7186_cv_kutu.pdf`, `figures/fig24_gse7186_roc_pr.pdf`, `figures/fig25_gse7186_karisiklik.pdf`, `figures/fig23_gse7186_cv_kutu_en.pdf`, `figures/fig24_gse7186_roc_pr_en.pdf`, `figures/fig25_gse7186_karisiklik_en.pdf`
-
 ## 17. Hata analizi (nested CV dış kat tahminleri; 3 ana + 2 bonus yöntem × 5 seed = hasta başına 25 tahmin)
 
 Golub: 63 / 72 hasta hiçbir tahminde yanlış değil; 1 hasta 25 tahminin hepsinde yanlış; 3 hasta tahminlerin yarısından fazlasında yanlış.
@@ -769,3 +643,129 @@ En sık seçilen ayarlar (seçilme sayısı):
 ### 18d. Golub-WV tahmin gücü (38/34, deterministik)
 
 PS ≥ 0,3 (kesin) tahmin: 30 / 34; bunların doğru olanı: 30. Belirsiz (PS < 0,3) 4 hastanın doğru olanı: 2. Golub ve ark. (1999): 29 / 34 kesin, hepsi doğru.
+
+## 19. B4: GSE7186 nested CV (121 hasta, 9677 gen)
+
+Aynı yöntemler, arama uzayı ve protokol (5 katlı dış CV × 5 seed, iç 5 katlı CV). Pipeline: medyan imputasyon (eğitim katından) → sabit gen filtresi → ölçekleme → Welch k gen → model. Kırpma/log yok (veri log oranı). Köşeli parantez: Nadeau–Bengio düzeltmeli %95 Gİ.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,977 ± 0,027 [0,95–1,00] | 0,986 ± 0,017 [0,97–1,00] | 0,901 ± 0,111 [0,78–1,00] | 1,000 ± 0,000 [1,00–1,00] | 0,971 ± 0,033 [0,93–1,00] | 0,944 ± 0,064 [0,87–1,00] | 1,000 ± 0,002 [1,00–1,00] |
+| SVM | 0,982 ± 0,038 [0,94–1,00] | 0,982 ± 0,037 [0,94–1,00] | 0,948 ± 0,118 [0,82–1,00] | 0,982 ± 0,063 [0,91–1,00] | 0,981 ± 0,047 [0,93–1,00] | 0,959 ± 0,077 [0,87–1,00] | 0,999 ± 0,004 [0,99–1,00] |
+| RandomForest | 0,977 ± 0,032 [0,94–1,00] | 0,946 ± 0,075 [0,86–1,00] | 0,984 ± 0,055 [0,92–1,00] | 0,896 ± 0,150 [0,73–1,00] | 0,996 ± 0,014 [0,98–1,00] | 0,930 ± 0,101 [0,82–1,00] | 0,999 ± 0,005 [0,99–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| ElasticNet-LR | 476 | 14 | 0 | 115 |
+| SVM | 481 | 9 | 2 | 113 |
+| RandomForest | 488 | 2 | 12 | 103 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- ElasticNet-LR: {"{'clf__C': 1.0, 'clf__l1_ratio': 0.1, 'select__k': 50}": 7, "{'clf__C': 0.1, 'clf__l1_ratio': 0.5, 'select__k': 200}": 5, "{'clf__C': 1.0, 'clf__l1_ratio': 0.5, 'select__k': 50}": 2}
+- SVM: {"{'clf__C': 0.01, 'clf__kernel': 'linear', 'select__k': 200}": 9, "{'clf__C': 0.1, 'clf__kernel': 'linear', 'select__k': 50}": 4, "{'clf__C': 0.01, 'clf__kernel': 'linear', 'select__k': 50}": 4}
+- RandomForest: {"{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1, 'select__k': 50}": 6, "{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 1, 'select__k': 10}": 5, "{'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 3, 'select__k': 50}": 5}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| ElasticNet-LR | 6,9 | 0 / 25 |
+| SVM | 5,6 | 0 / 25 |
+| RandomForest | 4,2 | 0 / 25 |
+
+### 19a. GSE7186 istatistiksel karşılaştırma (Nadeau–Bengio t, Friedman, Wilcoxon; Holm)
+
+**balanced_accuracy** — Friedman χ² = 4,68, p = 0,096
+
+| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|---|---|
+| ElasticNet-LR | SVM | 0,004 | 3 / 6 / 16 | 0,22 | 0,984 | 0,532 |
+| ElasticNet-LR | RandomForest | 0,040 | 10 / 5 / 10 | 1,00 | 0,984 | 0,172 |
+| SVM | RandomForest | 0,036 | 10 / 3 / 12 | 0,78 | 0,984 | 0,172 |
+
+**roc_auc** — Friedman χ² = 1,20, p = 0,549
+
+| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|---|---|
+| ElasticNet-LR | SVM | 0,001 | 2 / 0 / 23 | 0,53 | 1,000 | 1,000 |
+| ElasticNet-LR | RandomForest | 0,001 | 2 / 1 / 22 | 0,30 | 1,000 | 1,000 |
+| SVM | RandomForest | -0,000 | 2 / 3 / 20 | -0,03 | 1,000 | 1,000 |
+
+### 19b. Ablasyon: eksik değer doldurma (nested CV, aynı 25 kat)
+
+| Yöntem | Medyan (ana) | ortalama (modül) | KNN (k=5) |
+|---|---|---|---|
+| ElasticNet-LR | 0,986 ± 0,017 | 0,985 ± 0,020 | 0,986 ± 0,020 |
+| SVM | 0,982 ± 0,037 | 0,982 ± 0,037 | 0,980 ± 0,037 |
+| RandomForest | 0,946 ± 0,075 | 0,945 ± 0,076 | 0,950 ± 0,077 |
+
+Değerler dengeli doğruluk (ortalama ± std). Düzeltmeli t (alternatif − medyan):
+
+| Yöntem | İmputasyon | Ort. fark | p |
+|---|---|---|---|
+| ElasticNet-LR | ortalama (modül) | -0,001 | 0,832 |
+| ElasticNet-LR | KNN (k=5) | 0,000 | 0,995 |
+| SVM | ortalama (modül) | 0,000 | 1,000 |
+| SVM | KNN (k=5) | -0,002 | 0,925 |
+| RandomForest | ortalama (modül) | -0,001 | 0,956 |
+| RandomForest | KNN (k=5) | 0,004 | 0,865 |
+
+### 19c. Aktarım: Golub → GSE7186 ve MILE → GSE7186 (üç sette ortak 3356 gen, veri seti içi z-skor)
+
+Model seçimi kaynakta (iç 5 katlı CV), ölçüm GSE7186'nın 121 hastasında tek seferde; 5 seed. GSE7186 eksikleri kendi gen medyanıyla dolduruldu (etiketsiz).
+
+**Golub (72) → GSE7186 (121)**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,929 ± 0,005 [0,88–0,97] | 0,956 ± 0,003 [0,93–0,98] | 0,728 ± 0,013 [0,57–0,87] | 1,000 ± 0,000 [1,00–1,00] | 0,912 ± 0,006 [0,86–0,96] | 0,843 ± 0,008 [0,73–0,93] | 0,998 ± 0,002 [0,99–1,00] |
+| SVM | 0,936 ± 0,004 [0,89–0,98] | 0,960 ± 0,002 [0,93–0,98] | 0,747 ± 0,011 [0,59–0,90] | 1,000 ± 0,000 [1,00–1,00] | 0,920 ± 0,005 [0,87–0,97] | 0,855 ± 0,007 [0,74–0,95] | 0,998 ± 0,001 [0,99–1,00] |
+| RandomForest | 0,955 ± 0,005 [0,92–0,99] | 0,969 ± 0,009 [0,94–0,99] | 0,814 ± 0,012 [0,66–0,95] | 0,991 ± 0,019 [0,97–1,00] | 0,947 ± 0,005 [0,90–0,99] | 0,894 ± 0,011 [0,79–0,97] | 0,996 ± 0,001 [0,99–1,00] |
+
+**MILE (1.292) → GSE7186 (121)**
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| ElasticNet-LR | 0,926 ± 0,010 [0,88–0,97] | 0,954 ± 0,006 [0,93–0,98] | 0,720 ± 0,027 [0,57–0,86] | 1,000 ± 0,000 [1,00–1,00] | 0,908 ± 0,012 [0,85–0,96] | 0,837 ± 0,018 [0,72–0,93] | 0,999 ± 0,000 [0,99–1,00] |
+| SVM | 0,959 ± 0,010 [0,92–0,99] | 0,974 ± 0,006 [0,95–0,99] | 0,823 ± 0,035 [0,68–0,95] | 1,000 ± 0,000 [1,00–1,00] | 0,949 ± 0,012 [0,91–0,99] | 0,902 ± 0,021 [0,81–0,97] | 0,998 ± 0,001 [0,99–1,00] |
+| RandomForest | 0,967 ± 0,000 [0,93–0,99] | 0,980 ± 0,000 [0,96–1,00] | 0,852 ± 0,000 [0,70–0,96] | 1,000 ± 0,000 [1,00–1,00] | 0,959 ± 0,000 [0,92–0,99] | 0,920 ± 0,000 [0,83–0,98] | 0,999 ± 0,001 [1,00–1,00] |
+
+### 19d. GSE7186: bonus modeller (MLP, TabPFN v2) nested CV
+
+25 dış kat; ana yöntemlerle aynı katlar.
+
+| Yöntem | Acc | BalAcc | Prec | Rec(Sens) | Spec | F1 | AUC |
+|---|---|---|---|---|---|---|---|
+| MLP | 0,972 ± 0,037 [0,93–1,00] | 0,980 ± 0,028 [0,95–1,00] | 0,897 ± 0,134 [0,75–1,00] | 0,992 ± 0,040 [0,95–1,00] | 0,967 ± 0,046 [0,92–1,00] | 0,936 ± 0,081 [0,85–1,00] | 0,998 ± 0,004 [0,99–1,00] |
+| TabPFN | 0,978 ± 0,024 [0,95–1,00] | 0,965 ± 0,054 [0,91–1,00] | 0,956 ± 0,080 [0,87–1,00] | 0,942 ± 0,112 [0,82–1,00] | 0,988 ± 0,022 [0,96–1,00] | 0,942 ± 0,068 [0,87–1,00] | 0,999 ± 0,003 [0,99–1,00] |
+
+Toplam karışıklık matrisi (pozitif = AML):
+
+| Yöntem | TN | FP | FN | TP |
+|---|---|---|---|---|
+| MLP | 474 | 16 | 1 | 114 |
+| TabPFN | 484 | 6 | 7 | 108 |
+
+En sık seçilen ayarlar (seçilme sayısı):
+
+- MLP: {"{'clf__dropout': 0.2, 'clf__hidden': 32, 'clf__weight_decay': 0.0001, 'select__k': 10}": 6, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 10}": 6, "{'clf__dropout': 0.2, 'clf__hidden': 128, 'clf__weight_decay': 0.0001, 'select__k': 50}": 6}
+- TabPFN: {"{'select__k': 10}": 12, "{'select__k': 50}": 10, "{'select__k': 200}": 3}
+
+| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |
+|---|---|---|
+| MLP | 9,9 | 0 / 25 |
+| TabPFN | 10,5 | 0 / 25 |
+
+### 19e. GSE7186: bonus modeller vs ana yöntemler (aynı 25 kat)
+
+| Bonus (A) | Ana yöntem (B) | Ort. fark BalAcc (A−B) | Düzeltmeli t | p (Holm) |
+|---|---|---|---|---|
+| MLP | ElasticNet-LR | -0,006 | -0,41 | 1,000 |
+| MLP | SVM | -0,002 | -0,12 | 1,000 |
+| MLP | RandomForest | 0,034 | 0,83 | 1,000 |
+| TabPFN | ElasticNet-LR | -0,021 | -0,66 | 1,000 |
+| TabPFN | SVM | -0,017 | -0,57 | 1,000 |
+| TabPFN | RandomForest | 0,019 | 0,38 | 1,000 |
+
+Üretilen dosyalar: `figures/fig23_gse7186_cv_kutu.pdf`, `figures/fig24_gse7186_roc_pr.pdf`, `figures/fig25_gse7186_karisiklik.pdf`, `figures/fig23_gse7186_cv_kutu_en.pdf`, `figures/fig24_gse7186_roc_pr_en.pdf`, `figures/fig25_gse7186_karisiklik_en.pdf`

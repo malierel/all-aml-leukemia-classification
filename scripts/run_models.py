@@ -567,6 +567,24 @@ def main():
                  plot_loss_curves(lcg, lcm, "fig21_mlp_kayip", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
+    md += section_errors()
+
+    def _bl():
+        out = section_baselines(Xv, yv, ids, is_train, nf)
+        for df, nm in zip(out, ["baseline_golub_fixed_folds", "baseline_golub_fixed_preds",
+                                "baseline_golub_nested_folds", "baseline_golub_nested_preds"]):
+            df.to_csv(RESULTS / f"{nm}.csv", index=False)
+        return out
+    bl_paths = [RESULTS / f"baseline_golub_{x}.csv" for x in
+                ["fixed_folds", "fixed_preds", "nested_folds", "nested_preds"]]
+    if not FORCE and all(p.exists() for p in bl_paths):
+        print("baseline: kayıtlı sonuçlar okunuyor")
+        blf, blfp, bln, _ = [pd.read_csv(p) for p in bl_paths]
+    else:
+        print("baseline: hesaplanıyor...")
+        blf, blfp, bln, _ = _bl()
+    md += section_baselines_md(blf, blfp, bln, nf, Xv, yv, is_train)
+
     # ---- B4: üçüncü veri seti GSE7186 ----
     from src.eda_gse7186 import load_gene_matrix
     Ga, ya_s, _ = load_gene_matrix()
@@ -626,24 +644,6 @@ def main():
         figs += [plot_cv_box(af, "fig23_gse7186_cv_kutu", lang), plot_roc_pr(ap, "fig24_gse7186_roc_pr", lang),
                  plot_confusion(af, "fig25_gse7186_karisiklik", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
-
-    md += section_errors()
-
-    def _bl():
-        out = section_baselines(Xv, yv, ids, is_train, nf)
-        for df, nm in zip(out, ["baseline_golub_fixed_folds", "baseline_golub_fixed_preds",
-                                "baseline_golub_nested_folds", "baseline_golub_nested_preds"]):
-            df.to_csv(RESULTS / f"{nm}.csv", index=False)
-        return out
-    bl_paths = [RESULTS / f"baseline_golub_{x}.csv" for x in
-                ["fixed_folds", "fixed_preds", "nested_folds", "nested_preds"]]
-    if not FORCE and all(p.exists() for p in bl_paths):
-        print("baseline: kayıtlı sonuçlar okunuyor")
-        blf, blfp, bln, _ = [pd.read_csv(p) for p in bl_paths]
-    else:
-        print("baseline: hesaplanıyor...")
-        blf, blfp, bln, _ = _bl()
-    md += section_baselines_md(blf, blfp, bln, nf, Xv, yv, is_train)
 
     REPORT.write_text("\n".join(md), encoding="utf-8")
     print(f"Yazıldı: {REPORT}")
