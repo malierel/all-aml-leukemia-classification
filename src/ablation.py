@@ -58,3 +58,16 @@ def run_search_ablation(X, y, ids):
     folds, _, _ = run_nested_cv(X, y, ids, random_spaces=get_random_spaces(), verbose=False)
     print("  [arama] Randomized bitti", flush=True)
     return folds.assign(search="Randomized")
+
+
+# GSE7186 (B4): eksik değer doldurma yöntemi. Ana deney medyan; sonuçlara bakmadan önce seçildi.
+IMPUTERS = {"ortalama (modül)": "mean", "KNN (k=5)": "knn"}
+
+
+def run_impute_ablation(X, y, ids):
+    out = []
+    for name, kind in IMPUTERS.items():
+        folds, _, _ = run_nested_cv(X, y, ids, dataset="gse7186", pipe_kwargs={"impute": kind}, verbose=False)
+        out.append(folds.assign(imputer=name))
+        print(f"  [imputasyon] {name} bitti", flush=True)
+    return pd.concat(out, ignore_index=True)

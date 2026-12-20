@@ -64,6 +64,18 @@ def collapse_mean(X, sym):
                "n_genes_multi_probe": int((counts > 1).sum()), "max_probes_per_gene": int(counts.max())}
 
 
+def load_gene_matrix():
+    """Model deneyleri için gen düzeyindeki GSE7186 matrisi (EDA çalışmamışsa burada üretiliyor)."""
+    X, y, meta = load_gse7186()
+    if CACHE.exists():
+        G = pd.read_pickle(CACHE)
+    else:
+        G, _ = collapse_mean(X, probe_symbols()[0])
+        G.to_pickle(CACHE)
+    assert (G.index == X.index).all()
+    return G, y, meta
+
+
 def welch_nan(X, y):
     """Welch t (AML − ALL); eksik değerler o gende atlanıyor."""
     a, b = X[y == 0], X[y == 1]

@@ -28,7 +28,7 @@ from src.load_golub import load_all
 from src.model_report import (chosen_params, confusion_totals, fixed_summary, md_table, nested_summary,
                               tr_num)
 from src.ablation import (K_CURVE, SELECTORS, VARIANTS, run_k_curve, run_preproc_ablation, run_search_ablation,
-                          run_selector_ablation)
+                          run_selector_ablation, IMPUTERS, run_impute_ablation)
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
 from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, plot_hparam, plot_importance,
@@ -291,6 +291,20 @@ def section_baselines_md(bf, bfp, bn, nf, Xv, yv, is_train):
     return lines
 
 
+def gse7186_transfer(Xg, yg, Xm, ym, genes, models_fn=get_models, n_jobs=-1):
+    """Golub → GSE7186 ve MILE → GSE7186: üç veri setinde ortak genlerde, veri seti içi z-skorla.
+    GSE7186'daki eksik değerler hedefin KENDİ gen medyanıyla dolduruluyor (etiket kullanmıyor; z-skorla
+    aynı sınırlılık: hedefin dağılımı biliniyor varsayılıyor)."""
+    from src.eda_gse7186 import load_gene_matrix
+    G, ya, _ = load_gene_matrix()
+    common = [g for g in genes if g in G.columns]
+    idx = [genes.index(g) for g in common]
+    Xa = G[common].fillna(G[common].median()).values
+    parts = [run_transfer(Xg[:, idx], yg, Xa, ya.values, G.index.values, "g2a", models_fn=models_fn, n_jobs=n_jobs),
+             run_transfer(Xm[:, idx], ym, Xa, ya.values, G.index.values, "m2a", models_fn=models_fn, n_jobs=n_jobs)]
+    return pd.concat([a for a, _ in parts]), pd.concat([b for _, b in parts]), len(common)
+
+
 def section_interpret(lc, stab, n_folds, imp, desc):
     lines = ["## 10. Öğrenme eğrileri", "",
              "Model en sık seçilen ayarla sabit; 5 katlı CV × 5 seed, dengeli doğruluk (`src/interpret.py`).", "",
@@ -551,6 +565,66 @@ def main():
     for lang in ("tr", "en"):
         figs += [plot_all_methods_box(pd.concat([nf, bn]), pd.concat([mf, bm]), "fig20_tum_yontemler", lang),
                  plot_loss_curves(lcg, lcm, "fig21_mlp_kayip", lang)]
+    md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
+
+    # ---- B4: üçüncü veri seti GSE7186 ----
+    from src.eda_gse7186 import load_gene_matrix
+    Ga, ya_s, _ = load_gene_matrix()
+    Xa, ya, aid = Ga.values, ya_s.values, Ga.index.values
+    af, ap, _ = cached("gse7186_nested", lambda: run_nested_cv(Xa, ya, aid, dataset="gse7186"))
+    md += section_results(
+        f"## 19. B4: GSE7186 nested CV ({len(ya)} hasta, {Xa.shape[1]} gen)", nested_summary(af), af,
+        f"Aynı yöntemler, arama uzayı ve protokol (5 katlı dış CV × {len(SEEDS)} seed, iç 5 katlı CV). "
+        "Pipeline: medyan imputasyon (eğitim katından) → sabit gen filtresi → ölçekleme → Welch k gen → model. "
+        "Kırpma/log yok (veri log oranı). Köşeli parantez: Nadeau–Bengio düzeltmeli %95 Gİ.")
+    md += section_stats_nested(af, "### 19a. GSE7186 istatistiksel karşılaştırma (Nadeau–Bengio t, Friedman, Wilcoxon; Holm)")
+    ia = cached_df("gse7186_ablation_impute", lambda: run_impute_ablation(Xa, ya, aid))
+    lines = ["### 19b. Ablasyon: eksik değer doldurma (nested CV, aynı 25 kat)", "",
+             "| Yöntem | Medyan (ana) | " + " | ".join(IMPUTERS) + " |", "|---|---|" + "---|" * len(IMPUTERS)]
+    for m in af.method.unique():
+        cells = [ms(af[af.method == m].balanced_accuracy)]
+        cells += [ms(ia[(ia.method == m) & (ia.imputer == v)].balanced_accuracy) for v in IMPUTERS]
+        lines.append(f"| {m} | " + " | ".join(cells) + " |")
+    lines += ["", "Değerler dengeli doğruluk (ortalama ± std). Düzeltmeli t (alternatif − medyan):", "",
+              "| Yöntem | İmputasyon | Ort. fark | p |", "|---|---|---|---|"]
+    for m in af.method.unique():
+        a = af[af.method == m].sort_values(["seed", "fold"])
+        for v in IMPUTERS:
+            b = ia[(ia.method == m) & (ia.imputer == v)].sort_values(["seed", "fold"])
+            _, pval = corrected_ttest(b.balanced_accuracy.values, a.balanced_accuracy.values,
+                                      a.n_train.iloc[0], a.n_test.iloc[0])
+            lines.append(f"| {m} | {v} | {tr_num((b.balanced_accuracy.values - a.balanced_accuracy.values).mean())} | {p_fmt(pval)} |")
+    md += lines + [""]
+
+    apath = [RESULTS / "gse7186_transfer_folds.csv", RESULTS / "gse7186_transfer_preds.csv"]
+    if FORCE or not all(p.exists() for p in apath):
+        print("gse7186 aktarım: hesaplanıyor...")
+        atf, atp, _ = gse7186_transfer(Xg, yg, Xm, ym, genes)
+        atf.to_csv(apath[0], index=False); atp.to_csv(apath[1], index=False)
+    else:
+        atf, atp = pd.read_csv(apath[0]), pd.read_csv(apath[1])
+    n3 = len([g for g in genes if g in Ga.columns])
+    md += [f"### 19c. Aktarım: Golub → GSE7186 ve MILE → GSE7186 (üç sette ortak {n3} gen, veri seti içi z-skor)", "",
+           "Model seçimi kaynakta (iç 5 katlı CV), ölçüm GSE7186'nın 121 hastasında tek seferde; 5 seed. "
+           "GSE7186 eksikleri kendi gen medyanıyla dolduruldu (etiketsiz).", ""]
+    for d, lab in [("g2a", "Golub (72) → GSE7186 (121)"), ("m2a", "MILE (1.292) → GSE7186 (121)")]:
+        md += [f"**{lab}**", "", md_table(fixed_summary(atf[atf.direction == d], atp[atp.direction == d])), ""]
+
+    # Bonus modeller de aynı protokolle
+    abn, abp = [], []
+    for name in BONUS_JOBS:
+        fn, nj = bonus_models_fn(name), BONUS_JOBS[name]
+        a, b, _ = cached(f"bonus_{name}_gse7186_nested",
+                         lambda: run_nested_cv(Xa, ya, aid, dataset="gse7186", models_fn=fn, n_jobs=nj))
+        abn.append(a); abp.append(b)
+    abn = pd.concat(abn)
+    md += section_results("### 19d. GSE7186: bonus modeller (MLP, TabPFN v2) nested CV", nested_summary(abn), abn,
+                          "25 dış kat; ana yöntemlerle aynı katlar.")
+    md += bonus_vs_main(af, abn, "### 19e. GSE7186: bonus modeller vs ana yöntemler (aynı 25 kat)")
+    figs = []
+    for lang in ("tr", "en"):
+        figs += [plot_cv_box(af, "fig23_gse7186_cv_kutu", lang), plot_roc_pr(ap, "fig24_gse7186_roc_pr", lang),
+                 plot_confusion(af, "fig25_gse7186_karisiklik", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
     md += section_errors()

@@ -136,15 +136,33 @@ class PCAk(BaseEstimator, TransformerMixin):
         return self.pca_.transform(X)
 
 
-def build_pipeline(clf, k=50, dataset="golub", cliplog=True, expr_filter=True, scale=True, selector="welch"):
+def make_imputer(kind):
+    """Eksik değer doldurma (yalnızca GSE7186'da gerekiyor; Golub ve MILE'da eksik yok).
+    Pipeline'ın ilk adımı olduğu için gen ortalaması/medyanı ya da komşular yalnızca eğitim katından öğreniliyor.
+    - "mean": modüldeki yaklaşım (gen ortalaması); uç değerlere duyarlı.
+    - "median": gen medyanı; log oranlarda uç değerlere karşı daha dayanıklı.
+    - "knn": eksik değeri, o gende ölçümü olan en benzer 5 hastanın ortalamasıyla dolduruyor
+      (benzerlik öbür genlerden hesaplanıyor). Hastaya özgü bir tahmin, ama daha yavaş.
+    keep_empty_features=False: eğitim katında tamamen boş kalan gen atılıyor."""
+    from sklearn.impute import KNNImputer, SimpleImputer
+    if kind == "knn":
+        return KNNImputer(n_neighbors=5)
+    return SimpleImputer(strategy=kind)
+
+
+def build_pipeline(clf, k=50, dataset="golub", cliplog=True, expr_filter=True, scale=True, selector="welch",
+                   impute=None):
     """Bir sınıflandırıcıyı ön işleme zincirine takıp tek bir model haline getiriyor.
 
     dataset="golub" -> ham MAS5 değerler, kırpma + log2 gerekli.
     dataset="mile"  -> veri zaten quantile normalize (EDA 7. adım), kırpma/log yok.
+    dataset="gse7186" -> cDNA log oranları; kırpma/log yok, eksik değerler var -> önce imputasyon (varsayılan medyan).
     cliplog / expr_filter / scale: ablasyon için adımları tek tek kapatabiliyoruz. Kapatılan adımın yerine
     hiçbir şey konmuyor (sabit genleri atan en basit filtre hariç; sabit gen t-testinde 0/0 verir).
     """
     steps = []
+    if dataset == "gse7186":
+        steps.append(("impute", make_imputer(impute or "median")))
     if dataset == "golub" and cliplog:
         steps.append(("cliplog", ClipLog2()))
     if dataset == "golub" and expr_filter:
