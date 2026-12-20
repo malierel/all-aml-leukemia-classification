@@ -21,6 +21,19 @@ VARIANTS = {
 }
 
 
+# Öznitelik seçimi türü (yönerge 6.1: filtre, gömülü, PCA). "Welch" ana deneyin kendisi.
+SELECTORS = {"L1 (gömülü)": "l1", "PCA": "pca"}
+
+
+def run_selector_ablation(X, y, ids):
+    out = []
+    for name, sel in SELECTORS.items():
+        folds, _, _ = run_nested_cv(X, y, ids, pipe_kwargs={"selector": sel}, verbose=False)
+        out.append(folds.assign(selector=name))
+        print(f"  [seçici] {name} bitti", flush=True)
+    return pd.concat(out, ignore_index=True)
+
+
 def run_k_curve(X, y, ids):
     out = []
     for k in K_CURVE:

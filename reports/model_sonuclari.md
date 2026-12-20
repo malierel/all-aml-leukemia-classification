@@ -165,6 +165,30 @@ Değerler dengeli doğruluk (ortalama ± std).
 
 Değerler dengeli doğruluk ortalaması (25 dış kat). Şekil: `fig12_k_egrisi`.
 
+## 9b. Ablasyon: öznitelik seçimi türü (nested CV, 25 dış kat, aynı protokol)
+
+Aynı k ızgarası [10, 50, 200] iç döngüde aranıyor. L1 en fazla eğitim hastası kadar gen seçebiliyor; PCA bileşen sayısı n−1 ile sınırlı (k=200 pratikte ~56).
+
+| Yöntem | Metrik | Welch (filtre, ana) | L1 (gömülü) | PCA |
+|---|---|---|---|---|
+| ElasticNet-LR | BalAcc | 0,955 ± 0,062 | 0,955 ± 0,052 | 0,930 ± 0,060 |
+| ElasticNet-LR | AUC | 0,991 ± 0,014 | 0,994 ± 0,012 | 0,987 ± 0,031 |
+| SVM | BalAcc | 0,961 ± 0,039 | 0,950 ± 0,057 | 0,980 ± 0,041 |
+| SVM | AUC | 0,995 ± 0,011 | 0,990 ± 0,017 | 0,991 ± 0,026 |
+| RandomForest | BalAcc | 0,945 ± 0,073 | 0,943 ± 0,072 | 0,842 ± 0,128 |
+| RandomForest | AUC | 0,992 ± 0,020 | 0,996 ± 0,011 | 0,976 ± 0,037 |
+
+Welch ile her alternatif arasında düzeltmeli eşleştirilmiş t-testi (BalAcc, aynı 25 kat):
+
+| Yöntem | Seçici | Ort. fark (alternatif − Welch) | p |
+|---|---|---|---|
+| ElasticNet-LR | L1 (gömülü) | 0,000 | 0,993 |
+| ElasticNet-LR | PCA | -0,024 | 0,392 |
+| SVM | L1 (gömülü) | -0,010 | 0,620 |
+| SVM | PCA | 0,019 | 0,195 |
+| RandomForest | L1 (gömülü) | -0,002 | 0,938 |
+| RandomForest | PCA | -0,103 | 0,205 |
+
 ## 10. Öğrenme eğrileri
 
 Model en sık seçilen ayarla sabit; 5 katlı CV × 5 seed, dengeli doğruluk (`src/interpret.py`).

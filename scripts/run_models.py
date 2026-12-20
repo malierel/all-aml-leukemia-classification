@@ -27,7 +27,7 @@ from src.leakage_check import fit_only_on_train_test, random_label_test
 from src.load_golub import load_all
 from src.model_report import (chosen_params, confusion_totals, fixed_summary, md_table, nested_summary,
                               tr_num)
-from src.ablation import K_CURVE, VARIANTS, run_k_curve, run_preproc_ablation
+from src.ablation import K_CURVE, SELECTORS, VARIANTS, run_k_curve, run_preproc_ablation, run_selector_ablation
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
 from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, plot_hparam, plot_importance,
@@ -151,6 +151,30 @@ def section_ablation(nf, ab, kc):
         lines.append(f"| {m} | " + " | ".join(tr_num(g[g.k == k].balanced_accuracy.mean()) for k in K_CURVE) + " |")
     lines += ["", "Değerler dengeli doğruluk ortalaması (25 dış kat). Şekil: `fig12_k_egrisi`.", ""]
     return lines
+
+
+def section_selector(nf, sa):
+    """Öznitelik seçimi türü: filtre (Welch, ana deney) / gömülü (L1) / boyut indirgeme (PCA)."""
+    cols = ["Welch (filtre, ana)"] + list(SELECTORS)
+    lines = ["## 9b. Ablasyon: öznitelik seçimi türü (nested CV, 25 dış kat, aynı protokol)", "",
+             "Aynı k ızgarası [10, 50, 200] iç döngüde aranıyor. L1 en fazla eğitim hastası kadar gen seçebiliyor; "
+             "PCA bileşen sayısı n−1 ile sınırlı (k=200 pratikte ~56).", "",
+             "| Yöntem | Metrik | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
+    for m in nf.method.unique():
+        for met, lab in [("balanced_accuracy", "BalAcc"), ("roc_auc", "AUC")]:
+            cells = [ms(nf[nf.method == m][met])]
+            cells += [ms(sa[(sa.method == m) & (sa.selector == v)][met]) for v in SELECTORS]
+            lines.append(f"| {m} | {lab} | " + " | ".join(cells) + " |")
+    lines += ["", "Welch ile her alternatif arasında düzeltmeli eşleştirilmiş t-testi (BalAcc, aynı 25 kat):", "",
+              "| Yöntem | Seçici | Ort. fark (alternatif − Welch) | p |", "|---|---|---|---|"]
+    for m in nf.method.unique():
+        a = nf[nf.method == m].sort_values(["seed", "fold"])
+        for v in SELECTORS:
+            b = sa[(sa.method == m) & (sa.selector == v)].sort_values(["seed", "fold"])
+            t, pval = corrected_ttest(b.balanced_accuracy.values, a.balanced_accuracy.values,
+                                      a.n_train.iloc[0], a.n_test.iloc[0])
+            lines.append(f"| {m} | {v} | {tr_num((b.balanced_accuracy.values - a.balanced_accuracy.values).mean())} | {p_fmt(pval)} |")
+    return lines + [""]
 
 
 def section_interpret(lc, stab, n_folds, imp, desc):
@@ -310,6 +334,8 @@ def main():
     ab = cached_df("golub_ablation_preproc", lambda: run_preproc_ablation(Xv, yv, ids))
     kc = cached_df("golub_kcurve", lambda: run_k_curve(Xv, yv, ids))
     md += section_ablation(nf, ab, kc)
+    sa = cached_df("golub_ablation_selector", lambda: run_selector_ablation(Xv, yv, ids))
+    md += section_selector(nf, sa)
 
     ni = pd.read_csv(RESULTS / "golub_nested_inner.csv")
     lc = cached_df("golub_learning_curves", lambda: run_learning_curves(Xv, yv, nf))

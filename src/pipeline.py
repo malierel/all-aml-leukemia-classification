@@ -86,7 +86,57 @@ def welch_score(X, y):
     return np.abs(t), p
 
 
-def build_pipeline(clf, k=50, dataset="golub", cliplog=True, expr_filter=True, scale=True):
+class L1Selector(BaseEstimator, TransformerMixin):
+    """Gömülü (embedded) öznitelik seçimi: L1 cezalı lojistik regresyonu eğitim katında eğitip
+    katsayısı sıfır olmayan genleri tutuyoruz; k'dan fazlaysa |katsayı| en büyük k tanesini.
+
+    Welch her geni tek tek değerlendiriyor (filtre); L1 ise genleri birlikte değerlendirip birbirinin
+    kopyası olan genlerden çoğunu sıfıra itiyor. Dikkat: L1 en fazla yaklaşık n (eğitim hastası) gen
+    seçebiliyor, yani k=200 dense bile pratikte ~45 genle sınırlı. Bunu raporda belirtiyoruz.
+    C sabit (1.0): seçiciyi de aramaya katsak ızgara çok büyürdü; amaç seçici türünü karşılaştırmak."""
+
+    def __init__(self, k=50, C=1.0, seed=0):
+        self.k = k
+        self.C = C
+        self.seed = seed
+
+    def fit(self, X, y):
+        from sklearn.linear_model import LogisticRegression
+        lr = LogisticRegression(penalty="l1", solver="liblinear", C=self.C, class_weight="balanced",
+                                random_state=self.seed).fit(X, y)
+        w = np.abs(lr.coef_.ravel())
+        nonzero = np.flatnonzero(w > 0)
+        # Hiç gen seçilmezse (çok güçlü ceza) en azından en büyük katsayılı tek geni tut
+        if len(nonzero) == 0:
+            nonzero = np.array([int(np.argmax(w))])
+        keep = nonzero[np.argsort(-w[nonzero])][: self.k]
+        self.idx_ = np.sort(keep)
+        return self
+
+    def transform(self, X):
+        return np.asarray(X)[:, self.idx_]
+
+
+class PCAk(BaseEstimator, TransformerMixin):
+    """Boyut indirgeme ile "seçim": genleri değil, ilk k temel bileşeni modele veriyoruz.
+    PCA etiket kullanmıyor ama yine de eğitim katında fit ediliyor (bileşenler veriden öğreniliyor).
+    Bileşen sayısı hasta sayısından fazla olamaz; k büyükse n-1'e indiriyoruz."""
+
+    def __init__(self, k=50, seed=0):
+        self.k = k
+        self.seed = seed
+
+    def fit(self, X, y=None):
+        from sklearn.decomposition import PCA
+        n = min(self.k, X.shape[0] - 1, X.shape[1])
+        self.pca_ = PCA(n_components=n, random_state=self.seed).fit(X)
+        return self
+
+    def transform(self, X):
+        return self.pca_.transform(X)
+
+
+def build_pipeline(clf, k=50, dataset="golub", cliplog=True, expr_filter=True, scale=True, selector="welch"):
     """Bir sınıflandırıcıyı ön işleme zincirine takıp tek bir model haline getiriyor.
 
     dataset="golub" -> ham MAS5 değerler, kırpma + log2 gerekli.
@@ -104,8 +154,14 @@ def build_pipeline(clf, k=50, dataset="golub", cliplog=True, expr_filter=True, s
         steps.append(("filter", ExpressedFilter(floor=None)))
     if scale:
         steps.append(("scale", StandardScaler()))
+    # selector: "welch" (filtre, ana deney), "l1" (gömülü), "pca" (boyut indirgeme). Hepsinde
+    # parametre adı k, böylece aynı arama ızgarası (select__k) üçünde de çalışıyor.
+    seed = getattr(clf, "random_state", 0) or 0
+    sel = {"welch": lambda: SelectKBest(welch_score, k=k),
+           "l1": lambda: L1Selector(k=k, seed=seed),
+           "pca": lambda: PCAk(k=k, seed=seed)}[selector]()
     steps += [
-        ("select", SelectKBest(welch_score, k=k)),
+        ("select", sel),
         ("clf", clf),
     ]
     return Pipeline(steps)
