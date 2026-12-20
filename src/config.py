@@ -24,6 +24,8 @@ LABEL_MAP = {"ALL": 0, "AML": 1}
 CLASS_COLORS = {"ALL": "#1f77b4", "AML": "#ff7f0e"}
 # Eğitim ve test setini gösterirken sınıf renkleriyle karışmasın diye başka renkler kullanıyoruz
 SET_COLORS = {"train": "#4d4d4d", "test": "#2ca02c"}
+# Yöntem renkleri sınıf renkleriyle (mavi/turuncu) karışmasın diye farklı tonlardan seçildi
+METHOD_COLORS = {"ElasticNet-LR": "#009E73", "SVM": "#CC79A7", "RandomForest": "#8C6D31"}
 
 # IEEE makalesinde bir sütun yaklaşık 3,5 inç; şekilleri bu genişlikte çiziyoruz
 FIG_WIDTH = 3.5

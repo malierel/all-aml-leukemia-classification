@@ -96,3 +96,51 @@ En sık seçilen ayarlar (seçilme sayısı):
 | SVM | BalAcc → AUC | 0,961 ± 0,039 | 0,960 ± 0,082 | 0,995 ± 0,011 |
 | RandomForest | yalnız AUC | 0,933 ± 0,078 | 0,888 ± 0,142 | 0,992 ± 0,020 |
 | RandomForest | BalAcc → AUC | 0,945 ± 0,073 | 0,904 ± 0,131 | 0,992 ± 0,020 |
+
+## 6. İstatistiksel karşılaştırma
+
+Nested CV: aynı 25 dış katta eşleşik karşılaştırma. Ana test Nadeau–Bengio düzeltmeli t-testi (katlar bağımsız olmadığı için); destek olarak Wilcoxon işaretli sıra testi. Üç ikili karşılaştırma için Holm düzeltmesi (`src/stats_compare.py`).
+
+**balanced_accuracy** — Friedman χ² = 1,68, p = 0,433
+
+| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|---|---|
+| ElasticNet-LR | SVM | -0,006 | 2 / 3 / 20 | -0,33 | 1,000 | 1,000 |
+| ElasticNet-LR | RandomForest | 0,009 | 6 / 4 / 15 | 0,28 | 1,000 | 1,000 |
+| SVM | RandomForest | 0,015 | 7 / 3 / 15 | 0,55 | 1,000 | 0,844 |
+
+**roc_auc** — Friedman χ² = 1,36, p = 0,507
+
+| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|---|---|
+| ElasticNet-LR | SVM | -0,004 | 1 / 4 / 20 | -0,56 | 1,000 | 0,885 |
+| ElasticNet-LR | RandomForest | -0,001 | 3 / 5 / 17 | -0,07 | 1,000 | 1,000 |
+| SVM | RandomForest | 0,003 | 3 / 3 / 19 | 0,24 | 1,000 | 1,000 |
+
+38/34 bölmesi: 34 test hastasında ikili McNemar (kesin binom) testi, her seed ayrı; 'yalnız A doğru' = A'nın doğru, B'nin yanlış bildiği hasta sayısı.
+
+| Seed | A | B | Yalnız A doğru | Yalnız B doğru | p (Holm) |
+|---|---|---|---|---|---|
+| 42 | ElasticNet-LR | RandomForest | 2 | 0 | 1,000 |
+| 42 | ElasticNet-LR | SVM | 1 | 0 | 1,000 |
+| 42 | RandomForest | SVM | 1 | 2 | 1,000 |
+| 43 | ElasticNet-LR | RandomForest | 2 | 0 | 1,000 |
+| 43 | ElasticNet-LR | SVM | 1 | 0 | 1,000 |
+| 43 | RandomForest | SVM | 1 | 2 | 1,000 |
+| 44 | ElasticNet-LR | RandomForest | 3 | 0 | 0,750 |
+| 44 | ElasticNet-LR | SVM | 0 | 0 | 1,000 |
+| 44 | RandomForest | SVM | 0 | 3 | 0,750 |
+| 45 | ElasticNet-LR | RandomForest | 2 | 0 | 1,000 |
+| 45 | ElasticNet-LR | SVM | 1 | 0 | 1,000 |
+| 45 | RandomForest | SVM | 1 | 2 | 1,000 |
+| 46 | ElasticNet-LR | RandomForest | 2 | 0 | 1,000 |
+| 46 | ElasticNet-LR | SVM | 1 | 0 | 1,000 |
+| 46 | RandomForest | SVM | 1 | 2 | 1,000 |
+
+## 7. Şekiller
+
+- `fig09_cv_kutu`: nested CV dış kat skorları (dengeli doğruluk, ROC-AUC); elmas = ortalama.
+- `fig10_roc_pr`: nested CV, her seed'de 72 hastanın dış kat tahminlerinden ROC ve PR eğrisi; 5 seed ortalaması ± std. Lejanttaki AUC: seed başına birleştirilmiş tahminlerin AUC ortalaması.
+- `fig11_karisiklik`: nested CV toplam karışıklık matrisi (5 seed × 72 = 360 tahmin), satır yüzdeleri.
+
+Üretilen dosyalar: `figures/fig09_cv_kutu.pdf`, `figures/fig10_roc_pr.pdf`, `figures/fig11_karisiklik.pdf`, `figures/fig09_cv_kutu_en.pdf`, `figures/fig10_roc_pr_en.pdf`, `figures/fig11_karisiklik_en.pdf`

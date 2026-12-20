@@ -22,7 +22,9 @@ from src.leakage_check import fit_only_on_train_test, random_label_test
 from src.load_golub import load_all
 from src.model_report import (chosen_params, confusion_totals, fixed_summary, md_table, nested_summary,
                               tr_num)
+from src.model_plots import plot_confusion, plot_cv_box, plot_roc_pr
 from src.models import get_models
+from src.stats_compare import mcnemar_tests, nested_tests
 
 REPORT = ROOT / "reports" / "model_sonuclari.md"
 FORCE = "--force" in sys.argv
@@ -109,6 +111,46 @@ def section_ablation_inner(nf_new):
     return lines + [""]
 
 
+def p_fmt(p):
+    return "<0,001" if p < 0.001 else tr_num(p)
+
+
+def section_stats(nf, fpred):
+    lines = ["## 6. İstatistiksel karşılaştırma", "",
+             "Nested CV: aynı 25 dış katta eşleşik karşılaştırma. Ana test Nadeau–Bengio düzeltmeli t-testi "
+             "(katlar bağımsız olmadığı için); destek olarak Wilcoxon işaretli sıra testi. Üç ikili karşılaştırma "
+             "için Holm düzeltmesi (`src/stats_compare.py`).", ""]
+    for metric in ["balanced_accuracy", "roc_auc"]:
+        df, fr = nested_tests(nf, metric)
+        lines += [f"**{metric}** — Friedman χ² = {tr_num(fr['friedman_chi2'], 2)}, p = {p_fmt(fr['friedman_p'])}", "",
+                  "| A | B | Ort. fark (A−B) | A iyi / B iyi / eşit (kat) | Düzeltmeli t | p (Holm) | Wilcoxon p (Holm) |",
+                  "|---|---|---|---|---|---|---|"]
+        lines += [f"| {r.A} | {r.B} | {tr_num(r.mean_diff)} | {r.wins_A} / {r.wins_B} / {r.ties} | "
+                  f"{tr_num(r.t, 2)} | {p_fmt(r.p_t_holm)} | {p_fmt(r.p_wilcoxon_holm)} |" for r in df.itertuples()]
+        lines.append("")
+    lines += ["38/34 bölmesi: 34 test hastasında ikili McNemar (kesin binom) testi, her seed ayrı; "
+              "'yalnız A doğru' = A'nın doğru, B'nin yanlış bildiği hasta sayısı.", "",
+              "| Seed | A | B | Yalnız A doğru | Yalnız B doğru | p (Holm) |", "|---|---|---|---|---|---|"]
+    for seed in sorted(fpred.seed.unique()):
+        for r in mcnemar_tests(fpred, seed).itertuples():
+            lines.append(f"| {seed} | {r.A} | {r.B} | {r.only_A_correct} | {r.only_B_correct} | {p_fmt(r.p_holm)} |")
+    return lines + [""]
+
+
+def section_figures(nf, npred):
+    figs = []
+    for lang in ("tr", "en"):
+        figs.append(plot_cv_box(nf, "fig09_cv_kutu", lang))
+        figs.append(plot_roc_pr(npred, "fig10_roc_pr", lang))
+        figs.append(plot_confusion(nf, "fig11_karisiklik", lang))
+    return ["## 7. Şekiller", "",
+            "- `fig09_cv_kutu`: nested CV dış kat skorları (dengeli doğruluk, ROC-AUC); elmas = ortalama.",
+            "- `fig10_roc_pr`: nested CV, her seed'de 72 hastanın dış kat tahminlerinden ROC ve PR eğrisi; "
+            "5 seed ortalaması ± std. Lejanttaki AUC: seed başına birleştirilmiş tahminlerin AUC ortalaması.",
+            "- `fig11_karisiklik`: nested CV toplam karışıklık matrisi (5 seed × 72 = 360 tahmin), satır yüzdeleri.",
+            "", "Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
+
+
 def main():
     X, y, split = load_all()
     Xv, yv, ids = X.values, y.values, X.index.values
@@ -134,6 +176,8 @@ def main():
         f"Nadeau–Bengio düzeltmeli %95 Gİ.")
 
     md += section_ablation_inner(nf)
+    md += section_stats(nf, fp)
+    md += section_figures(nf, npred)
 
     REPORT.write_text("\n".join(md), encoding="utf-8")
     print(f"Yazıldı: {REPORT}")
