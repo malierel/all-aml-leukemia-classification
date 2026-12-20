@@ -1,67 +1,53 @@
 # Proje: ALL/AML Lösemi Alt Tip Sınıflandırması (Dönem Projesi)
 
-Bu, bireysel bir ders projesidir. Şu an **ara rapor** aşamasındayız: yalnızca EDA (keşifsel veri analizi)
-yapılacak. **Model eğitimi bu aşamada yapılmaz ve puanlanmaz.**
+Bu, bireysel bir ders projesidir. Ara rapor (EDA) teslim edildi. Şu an **final raporu** aşamasındayız:
+sızıntısız pipeline, nested CV, en az 3 ML yöntemi, MILE'da aynı protokol, bonuslar (B1, B2) ve
+IEEE formatında 6 sayfalık final raporu (Türkçe ve İngilizce iki sürüm).
 
 ## Referans dosyalar (önce bunları oku)
-- `Donem_projesi_rapor_rehber.pdf`: dersin yönergesi. Bölüm A1 (EDA) maddeleri bu işin kapsamıdır.
-- `reports/ara_rapor.tex`: ara rapor (IEEEtran, Türkçe). EDA bölümü `\todo{}` ile boş bırakıldı;
-  doldurulacak sayılar da `\todo{koddan}` olarak işaretli.
-- `src/config.py`, `src/load_golub.py`, `scripts/download_data.py`: mevcut iskelet.
+- `Donem_projesi_rapor_rehber.pdf`: dersin yönergesi. Final için Bölüm 5 (rapor yapısı), Bölüm 6
+  (değerlendirme kriterleri), Bölüm 8 (bonuslar), Bölüm 9 (GenAI ve özgünlük) esas alınır.
+- `reports/ara_rapor.tex`: teslim edilmiş ara rapor. Artık **değiştirilmez**; final raporu ayrı dosyadadır.
+- `reports/eda_sonuclari.md`: EDA sayıları (final raporundaki Datasets/EDA bölümü buradan beslenir).
+- `src/` altındaki EDA modülleri ve `scripts/run_eda.py`: EDA'yı yeniden üretir.
 
 ## Çalışma kuralları (özgünlük, yönerge gereği)
 1. **Git commit ATMA.** Commit'leri öğrenci kendisi atar; Git geçmişi özgünlük kanıtı olarak puanlanıyor.
    Her adımın sonunda bir commit mesajı **öner**, o kadar.
 2. **Küçük adımlarla ilerle.** Bir adımı bitir, ne yaptığını ve **neden** yaptığını sade Türkçeyle açıkla,
    sonra dur ve onay bekle. Öğrenci videoda kodu kendi sesiyle anlatacak; anlamadığı kod işine yaramaz.
-3. **Sayı uydurma.** Rapora girecek her sayı (örnek sayıları, ortak gen sayısı, PCA varyansı, anlamlı gen
-   sayısı vb.) koddan gelmeli. Her adımda bu sayıları `reports/eda_sonuclari.md` dosyasına ekle
-   (bulgu · sayı · hangi betik/şekil üretti).
-4. Bir varsayım (sütun yapısı, ölçek, dosya biçimi) doğrulanmadan kullanılmaz: önce veriyi aç ve kontrol et.
-   Mevcut `load_golub.py` "call sütunu hasta sütununun hemen sağındadır" varsayımını `assert` ile kontrol
-   ediyor; çalıştırıp doğrula.
+3. **Sayı uydurma.** Rapora girecek her sayı koddan gelmeli. Model sonuçları
+   `reports/model_sonuclari.md` dosyasına yazılır (bulgu · sayı · hangi betik/şekil üretti).
+4. Bir varsayım (sütun yapısı, ölçek, dosya biçimi, kütüphane davranışı) doğrulanmadan kullanılmaz.
 
 ## Teknik kurallar
-- Ortam: Windows + VS Code + `.venv`. Bağımlılıklar `requirements.txt` içinde sabit; yeni paket gerekirse
-  sürümüyle oraya ekle. EDA için GPU/PyTorch gerekmez.
-- Sabit seed: `src/config.py` içindeki `SEED` (t-SNE, UMAP ve her rastgele işlemde kullan).
-- Ham veri `data/raw/` altında kalır, git'e girmez. İşlenmiş ara çıktılar `data/processed/` altına.
-- Kod `src/` (yeniden kullanılabilir fonksiyonlar) ve `scripts/` (çalıştırılabilir adımlar) altında.
-  Notebook kullanılacaksa yalnızca `notebooks/` içinde, `src/` fonksiyonlarını çağıran ince bir katman olarak.
-- `python scripts/run_eda.py` tek komutla tüm şekilleri ve `eda_sonuclari.md` dosyasını yeniden üretebilmeli.
-- Şekiller: `figures/` altına **PDF** (vektörel) + 300 dpi PNG; eksen etiketleri ve başlıklar Türkçe;
-  IEEE tek sütun genişliğine (~3.5 inç) uygun boyut; sınıf renkleri tüm şekillerde aynı (ALL ve AML).
-- Kod yorumları Türkçe, kısa ve "neden"i anlatan türden.
-- Etiket kodlaması: ALL = 0, AML = 1. Eğitim/test etiketleri hasta **numarasına** göre eşlenir, sütun sırasına
-  göre değil (yönergenin özel uyarısı).
-- EDA'da bile sızıntıya dikkat: Golub test seti yalnızca betimleme ve batch karşılaştırması için kullanılır;
-  "ayırt edici gen" analizi eğitim seti üzerinde yapılır, test seti bu analizden gen seçmek için kullanılmaz.
+- Ortam: Windows + VS Code + `.venv` (Python 3.12). Bağımlılıklar `requirements.txt` içinde sabit;
+  yeni paket gerekirse sürümüyle oraya ekle.
+- Sabit seed: `src/config.py` içindeki `SEED`; tekrarlı CV için en az 5 farklı seed (`SEEDS`).
+- Ham veri `data/raw/` altında kalır, git'e girmez. Ara çıktılar `data/processed/`, model sonuçları
+  `results/` altına.
+- Kod `src/` (fonksiyonlar) ve `scripts/` (çalıştırılabilir adımlar) altında.
+  `python scripts/run_eda.py` EDA'yı, `python scripts/run_models.py` tüm model deneylerini, tabloları,
+  şekilleri ve `model_sonuclari.md` dosyasını tek komutla yeniden üretebilmeli.
+- Şekiller: `figures/` altına **PDF** + 300 dpi PNG; Türkçe ve İngilizce rapor için etiket dili ayarlanabilir;
+  IEEE tek sütun (~3.5 inç); sınıf renkleri tüm şekillerde aynı.
+- Kod yorumları Türkçe, günlük konuşma dilinde, "neden"i anlatan türden (öğrenci videoda anlatacak).
+- Etiket kodlaması: ALL = 0, AML = 1; etiketler hasta **numarasına** göre eşlenir.
 
-## EDA kapsamı (yönerge A1, sırayla)
-1. **Yükleme ve doğrulama:** Golub eğitim (38) ve test (34) setlerini yükle; sınıf sayıları 27/11 ve 20/14.
-2. **Veri kalitesi:** eksik/NaN/INF, negatif değer oranı, alt-üst uç değerler, P/A/M çağrı dağılımı
-   (sınıf ve set bazında), hiç "Present" olmayan prob sayısı. Kontrol probları (AFFX-) ayrıca raporlanır.
-3. **Dağılım ve dönüşüm:** ham dağılım vs. kırpma (ör. 20–16.000, Dudoit 2002) + log2 sonrası dağılım;
-   örnek bazında kutu grafiği (örnekler arası ölçek farkı var mı?).
-4. **Boyut indirgeme:** PCA (açıklanan varyans eğrisi + PC1–PC2, sınıfa ve sete göre renk), t-SNE ve UMAP.
-5. **Ayırt edici genler (yalnızca eğitim seti):** Welch t-testi + Benjamini–Hochberg FDR; anlamlı gen sayısı;
-   volcano grafiği; en iyi 50 gen için ısı haritası + hiyerarşik kümeleme. Golub'un 50 gen listesiyle örtüşme
-   kontrol edilebilir.
-6. **Batch analizi (Golub eğitim vs. test):** dağılım karşılaştırması, PCA'da set ayrışması, gen bazında
-   eğitim–test farkı (ör. KS testi). Bulgu modelleme kararlarını (ölçekleme, normalizasyon) nasıl etkiler?
-7. **MILE (GSE13159):** indir; örnek metadatasından ALL ve AML alt sınıflarını seç (ALL C1–C8 toplamı 750
-   olmalı, AML sayısını raporla); veri ölçeğini kontrol et (log mu, ham mı?). GPL80 ve GPL570 anotasyonlarıyla
-   prob → gen sembolü eşlemesi; aynı gene düşen birden fazla prob için kuralı açıkça seç ve gerekçelendir
-   (ör. en yüksek ortalama ifade); ortak gen sayısını raporla. Bellek: matris ~2.096 × 54.613; gerekirse
-   önce ALL/AML örneklerini süz.
-8. **Golub vs. MILE karşılaştırması (ortak genlerde):** dağılımlar, birleşik PCA (veri setine ve sınıfa göre
-   renk), ALL/AML ayrımının her iki sette de görülüp görülmediği; Golub'da bulunan ayırt edici genlerin MILE'da
-   da aynı yönde farklı olup olmadığı.
-9. **Özet:** `reports/eda_sonuclari.md` sonuna numaralı bulgular listesi ve her bulgunun modelleme için
-   çıkarımı (ölçekleme, öznitelik seçimi, dengesizlik, batch). Rapordaki `\todo{koddan}` alanlarına girecek
-   sayıları ayrı bir tabloda topla.
+## Sızıntı ve doğrulama kuralları (yönerge Bölüm 6)
+- Veriden bir şey öğrenen her adım (filtre, ölçekleme, öznitelik seçimi, yeniden örnekleme) sklearn
+  `Pipeline` içinde olur ve yalnızca eğitim katında `fit` edilir.
+- Golub bağımsız test seti (34) yalnızca **bir kez**, model seçimi bittikten sonra kullanılır.
+- Zorunlu protokol: (a) 38/34 sabit bölme, (b) 72 örnekte nested stratified CV (dış 5×5 tekrarlı,
+  iç döngü hiperparametre ayarı), en az 5 seed; ikisinin farkı tartışılır. MILE'da aynı protokol.
+- Zorunlu metrikler: Accuracy, Balanced Accuracy, Precision, Recall, Specificity, F1, ROC-AUC ve
+  karışıklık matrisi; ortalama ± std ve %95 Gİ. Yöntemler istatistiksel testle karşılaştırılır.
+- Bonus modeller (MLP, TabPFN) aynı dış katlarla ve aynı metriklerle değerlendirilir.
 
-## Bitince
-`reports/ara_rapor.tex` dosyasını **değiştirme**; EDA bölümü için önerilen LaTeX metnini ve
-`\includegraphics` bloklarını `reports/eda_latex_taslak.tex` dosyasına yaz. Öğrenci kendi diline
-uyarlayıp rapora ekleyecek.
+## Rapor
+- `reports/final_rapor_tr.tex` ve `reports/final_rapor_en.tex`: IEEEtran conference, en fazla 6 sayfa
+  (kaynaklar dahil), Abstract (150–200 kelime) + Index Terms, en az 20 kaynak, ilk sayfada dipnot olarak
+  video ve kod deposu URL'si.
+- Türkçe metin `turkish-humanizer`, İngilizce metin `humanizer` skill'iyle insan elinden çıkmış gibi yazılır.
+- Ek A (GenAI beyanı ve günlüğü) için taslak hazırlanabilir; Ek B ("kendi sözlerimle") öğrencinin kendisi
+  tarafından yazılır.

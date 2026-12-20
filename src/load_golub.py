@@ -58,6 +58,21 @@ def load_split(split: str):
     return X, y, calls, gene_info
 
 
+def load_all():
+    """Nested CV için 72 hastanın hepsini tek tabloda birleştiriyoruz.
+    split serisi her hastanın aslen hangi sette olduğunu tutuyor (38/34 deneyinde lazım olacak)."""
+    Xtr, ytr, _, _ = load_split("train")
+    Xte, yte, _, _ = load_split("test")
+    X = pd.concat([Xtr, Xte]).sort_index()
+    # AFFX kontrol problarını EDA'da olduğu gibi atıyoruz: bunlar gen değil, çipin kalite kontrol probları
+    X = X.loc[:, ~X.columns.str.startswith("AFFX")]
+    y = pd.concat([ytr, yte]).loc[X.index]
+    split = pd.Series(["train"] * len(Xtr) + ["test"] * len(Xte),
+                      index=list(Xtr.index) + list(Xte.index)).loc[X.index]
+    assert len(X) == 72 and X.index.is_unique
+    return X, y, split
+
+
 if __name__ == "__main__":
     for split in ("train", "test"):
         X, y, calls, _ = load_split(split)

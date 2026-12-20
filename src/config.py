@@ -3,11 +3,15 @@ Hepsini tek bir dosyada topladım ki bir şeyi değiştirince her betik aynı de
 from pathlib import Path
 
 SEED = 42  # Rastgelelik içeren her işlemde bu sayıyı kullanıyoruz, böylece her çalıştırmada aynı sonucu alıyoruz
+# Yönerge tekrarlı CV için en az 5 farklı seed istiyor. Tek bir seed'e şans eseri iyi denk gelmiş olabiliriz;
+# 5 farklı bölmede de benzer sonuç çıkıyorsa sonucumuza daha çok güvenebiliriz.
+SEEDS = [42, 43, 44, 45, 46]
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 FIGURES = ROOT / "figures"
+RESULTS = ROOT / "results"  # model deneylerinin tabloları (csv) buraya
 
 GOLUB_DIR = RAW / "golub"
 MILE_DIR = RAW / "mile"
