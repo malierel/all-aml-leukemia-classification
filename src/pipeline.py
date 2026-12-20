@@ -86,20 +86,25 @@ def welch_score(X, y):
     return np.abs(t), p
 
 
-def build_pipeline(clf, k=50, dataset="golub"):
+def build_pipeline(clf, k=50, dataset="golub", cliplog=True, expr_filter=True, scale=True):
     """Bir sınıflandırıcıyı ön işleme zincirine takıp tek bir model haline getiriyor.
 
     dataset="golub" -> ham MAS5 değerler, kırpma + log2 gerekli.
     dataset="mile"  -> veri zaten quantile normalize (EDA 7. adım), kırpma/log yok.
+    cliplog / expr_filter / scale: ablasyon için adımları tek tek kapatabiliyoruz. Kapatılan adımın yerine
+    hiçbir şey konmuyor (sabit genleri atan en basit filtre hariç; sabit gen t-testinde 0/0 verir).
     """
     steps = []
-    if dataset == "golub":
+    if dataset == "golub" and cliplog:
         steps.append(("cliplog", ClipLog2()))
-        steps.append(("filter", ExpressedFilter()))
+    if dataset == "golub" and expr_filter:
+        # Kırpma kapalıysa taban log2(20) değil 20 olur; eşiği ona göre veriyoruz
+        steps.append(("filter", ExpressedFilter(floor=float(np.log2(LOW)) if cliplog else float(LOW))))
     else:
         steps.append(("filter", ExpressedFilter(floor=None)))
+    if scale:
+        steps.append(("scale", StandardScaler()))
     steps += [
-        ("scale", StandardScaler()),
         ("select", SelectKBest(welch_score, k=k)),
         ("clf", clf),
     ]

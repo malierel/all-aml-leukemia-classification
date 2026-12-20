@@ -39,24 +39,31 @@ def pick_best(cv_results):
     return int(order[0])
 
 
-def _search(clf, grid, seed, dataset, n_jobs=-1):
-    """İç döngü: aynı seed'le karıştırılmış 5 katlı tabakalı CV üzerinde ızgara araması."""
+def _search(clf, grid, seed, dataset, n_jobs=-1, pipe_kwargs=None):
+    """İç döngü: aynı seed'le karıştırılmış 5 katlı tabakalı CV üzerinde ızgara araması.
+    pipe_kwargs ablasyon için: ör. {"scale": False} ölçeklemeyi kapatıyor."""
     inner = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
-    return GridSearchCV(build_pipeline(clf, dataset=dataset), grid, cv=inner,
+    return GridSearchCV(build_pipeline(clf, dataset=dataset, **(pipe_kwargs or {})), grid, cv=inner,
                         scoring={"bacc": "balanced_accuracy", "auc": "roc_auc"},
                         n_jobs=n_jobs, refit=pick_best)
 
 
 def _fit(gs, X, y):
-    # saga çözücüsü bazı C değerlerinde "yakınsamadı" uyarısı verebiliyor; bu ayarlar zaten iç CV'de
-    # kötü skor alıp eleniyor. Uyarıları sayıp kaydediyoruz ki gizlemiş olmayalım.
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always", ConvergenceWarning)
+    """Aramayı çalıştırıp süreyi ve seçilen son modelin yakınsayıp yakınsamadığını döndürüyor.
+
+    saga çözücüsü bazı ayarlarda max_iter'e kadar gidip "yakınsamadı" uyarısı veriyor. Arama paralel
+    çalıştığı için alt süreçlerdeki uyarılar buraya ulaşmıyor; o yüzden uyarı saymak yerine asıl önemli olanı,
+    seçilip yeniden eğitilen son modelin iterasyon sayısını kontrol ediyoruz (1 = yakınsamadı)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
         t = time.perf_counter()
         gs.fit(X, y)
         elapsed = time.perf_counter() - t
-    n_warn = sum(issubclass(x.category, ConvergenceWarning) for x in w)
-    return elapsed, n_warn
+    clf = gs.best_estimator_["clf"]
+    # max_iter <= 0 "sınır yok" demek (SVC'de -1): o modeller sınıra takılamaz
+    limit = getattr(clf, "max_iter", -1)
+    not_conv = int(hasattr(clf, "n_iter_") and limit > 0 and np.max(clf.n_iter_) >= limit)
+    return elapsed, not_conv
 
 
 def _inner_table(gs, **keys):
@@ -85,7 +92,7 @@ def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS):
             y_pred, y_score = gs.predict(Xte), continuous_score(gs, Xte)
             folds.append({"method": name, "seed": seed, **compute_metrics(yte, y_pred, y_score),
                           "best_params": str(gs.best_params_), **_best_inner(gs),
-                          "fit_time_s": elapsed, "conv_warnings": n_warn})
+                          "fit_time_s": elapsed, "not_converged": n_warn})
             preds += [{"method": name, "seed": seed, "id": i, "y_true": t, "y_pred": p, "score": s}
                       for i, t, p, s in zip(ids[~is_train], yte, y_pred, y_score)]
             inner += _inner_table(gs, method=name, seed=seed)
@@ -93,25 +100,38 @@ def run_fixed_split(X, y, is_train, ids, dataset="golub", seeds=SEEDS):
     return pd.DataFrame(folds), pd.DataFrame(preds), pd.DataFrame(inner)
 
 
-def run_nested_cv(X, y, ids, dataset="golub", seeds=SEEDS, n_outer=5):
+def fix_k_in_grid(grid, k):
+    """k-performans eğrisi için: gen sayısını sabitleyip aramadan çıkarıyoruz, öbür ayarlar aranmaya devam ediyor."""
+    if isinstance(grid, list):
+        return [fix_k_in_grid(g, k) for g in grid]
+    return {**{key: v for key, v in grid.items() if key != "select__k"}, "select__k": [k]}
+
+
+def run_nested_cv(X, y, ids, dataset="golub", seeds=SEEDS, n_outer=5, pipe_kwargs=None, fix_k=None,
+                  verbose=True):
     """(b) Nested CV. Dış katlar seed başına bir kez oluşturuluyor ve üç yöntemde AYNI katlar kullanılıyor;
-    böylece yöntemleri kat kat eşleştirip istatistiksel olarak karşılaştırabiliyoruz (sonraki adım)."""
+    böylece yöntemleri kat kat eşleştirip istatistiksel olarak karşılaştırabiliyoruz.
+    Ablasyonlarda da aynı fonksiyonu kullanıyoruz: pipe_kwargs bir ön işleme adımını kapatıyor,
+    fix_k ise gen sayısını sabitliyor. Böylece ablasyon da ana deneyle birebir aynı protokolde."""
     folds, preds, inner = [], [], []
     for seed in seeds:
         outer = StratifiedKFold(n_splits=n_outer, shuffle=True, random_state=seed)
         for f, (tr, te) in enumerate(outer.split(X, y)):
             for name, (clf, grid) in get_models(seed).items():
-                gs = _search(clf, grid, seed, dataset)
+                if fix_k is not None:
+                    grid = fix_k_in_grid(grid, fix_k)
+                gs = _search(clf, grid, seed, dataset, pipe_kwargs=pipe_kwargs)
                 elapsed, n_warn = _fit(gs, X[tr], y[tr])
                 y_pred, y_score = gs.predict(X[te]), continuous_score(gs, X[te])
                 folds.append({"method": name, "seed": seed, "fold": f,
                               "n_train": len(tr), "n_test": len(te),
                               **compute_metrics(y[te], y_pred, y_score),
                               "best_params": str(gs.best_params_), **_best_inner(gs),
-                              "fit_time_s": elapsed, "conv_warnings": n_warn})
+                              "fit_time_s": elapsed, "not_converged": n_warn})
                 preds += [{"method": name, "seed": seed, "fold": f, "id": i,
                            "y_true": t, "y_pred": p, "score": s}
                           for i, t, p, s in zip(ids[te], y[te], y_pred, y_score)]
                 inner += _inner_table(gs, method=name, seed=seed, fold=f)
-            print(f"  [nested] seed={seed} kat={f} bitti", flush=True)
+            if verbose:
+                print(f"  [nested] seed={seed} kat={f} bitti", flush=True)
     return pd.DataFrame(folds), pd.DataFrame(preds), pd.DataFrame(inner)

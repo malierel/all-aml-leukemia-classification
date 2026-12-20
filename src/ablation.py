@@ -1,0 +1,39 @@
+"""Ablasyon deneyleri: pipeline'daki seçimlerin sonuca etkisini ölçüyoruz (yönerge Bölüm 5, Results).
+
+1) k-performans eğrisi: seçilen gen sayısını (k) sabitleyip, diğer ayarlar yine iç döngüde aranırken
+   nested CV'yi tekrarlıyoruz. "Kaç gen yeterli?" sorusunun cevabı.
+2) Ön işleme ablasyonu: kırpma+log2, ifade filtresi ve ölçeklemeyi teker teker kapatıp aynı nested CV'yi
+   çalıştırıyoruz. Bir adımı kapatınca performans düşüyorsa o adım işe yarıyor demektir.
+   Hangi modelin ölçeklemeye duyarlı olduğunu da burada görüyoruz (yönerge 6.1).
+
+İki deney de ana deneyle aynı dış katları, aynı seed'leri ve aynı arama uzayını kullanıyor.
+"""
+import pandas as pd
+
+from src.experiments import run_nested_cv
+
+K_CURVE = [5, 10, 20, 50, 100, 200, 500, 1000]
+
+VARIANTS = {
+    "kırpma+log2 yok": {"cliplog": False},
+    "ifade filtresi yok": {"expr_filter": False},
+    "ölçekleme yok": {"scale": False},
+}
+
+
+def run_k_curve(X, y, ids):
+    out = []
+    for k in K_CURVE:
+        folds, _, _ = run_nested_cv(X, y, ids, fix_k=k, verbose=False)
+        out.append(folds.assign(k=k))
+        print(f"  [k-eğrisi] k={k} bitti", flush=True)
+    return pd.concat(out, ignore_index=True)
+
+
+def run_preproc_ablation(X, y, ids):
+    out = []
+    for name, kw in VARIANTS.items():
+        folds, _, _ = run_nested_cv(X, y, ids, pipe_kwargs=kw, verbose=False)
+        out.append(folds.assign(variant=name))
+        print(f"  [ablasyon] {name} bitti", flush=True)
+    return pd.concat(out, ignore_index=True)

@@ -22,7 +22,11 @@ from src.leakage_check import fit_only_on_train_test, random_label_test
 from src.load_golub import load_all
 from src.model_report import (chosen_params, confusion_totals, fixed_summary, md_table, nested_summary,
                               tr_num)
-from src.model_plots import plot_confusion, plot_cv_box, plot_roc_pr
+from src.ablation import K_CURVE, VARIANTS, run_k_curve, run_preproc_ablation
+from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
+                           selection_stability)
+from src.model_plots import (plot_confusion, plot_cv_box, plot_hparam, plot_importance, plot_k_curve,
+                             plot_learning, plot_roc_pr)
 from src.models import get_models
 from src.stats_compare import mcnemar_tests, nested_tests
 
@@ -86,9 +90,9 @@ def section_results(title, summ, folds, note):
     lines += [f"| {m} | {r.tn} | {r.fp} | {r.fn} | {r.tp} |" for m, r in cm.iterrows()]
     lines += ["", "En sık seçilen ayarlar (seçilme sayısı):", ""]
     lines += [f"- {m}: {d}" for m, d in chosen_params(folds).items()]
-    t = folds.groupby("method", sort=False)[["fit_time_s", "conv_warnings"]].agg(["mean", "sum"])
-    lines += ["", "| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsama uyarısı (toplam) |", "|---|---|---|"]
-    lines += [f"| {m} | {tr_num(r[('fit_time_s','mean')],1)} | {int(r[('conv_warnings','sum')])} |"
+    t = folds.groupby("method", sort=False)[["fit_time_s", "not_converged"]].agg(["mean", "sum"])
+    lines += ["", "| Yöntem | Ort. arama+eğitim süresi (s) | Yakınsamayan son model (adet) |", "|---|---|---|"]
+    lines += [f"| {m} | {tr_num(r[('fit_time_s','mean')],1)} | {int(r[('not_converged','sum')])} / {len(folds) // folds.method.nunique()} |"
               for m, r in t.iterrows()]
     return lines + [""]
 
@@ -109,6 +113,77 @@ def section_ablation_inner(nf_new):
             cells = [f"{tr_num(g[c].mean())} ± {tr_num(g[c].std(ddof=1))}" for c in cols]
             lines.append(f"| {m} | {label} | " + " | ".join(cells) + " |")
     return lines + [""]
+
+
+def cached_df(name, fn):
+    """Tek tablo döndüren uzun deneyler için önbellek (results/<name>.csv)."""
+    path = RESULTS / f"{name}.csv"
+    if not FORCE and path.exists():
+        print(f"{name}: kayıtlı sonuçlar okunuyor")
+        return pd.read_csv(path)
+    print(f"{name}: hesaplanıyor...")
+    df = fn()
+    df.to_csv(path, index=False)
+    return df
+
+
+def ms(s):
+    return f"{tr_num(s.mean())} ± {tr_num(s.std(ddof=1))}"
+
+
+def section_ablation(nf, ab, kc):
+    lines = ["## 8. Ablasyon: ön işleme adımları (nested CV, 25 dış kat, aynı protokol)", "",
+             "| Yöntem | Tam pipeline | " + " | ".join(VARIANTS) + " |", "|---|---|" + "---|" * len(VARIANTS)]
+    for m in nf.method.unique():
+        cells = [ms(nf[nf.method == m].balanced_accuracy)]
+        cells += [ms(ab[(ab.method == m) & (ab.variant == v)].balanced_accuracy) for v in VARIANTS]
+        lines.append(f"| {m} | " + " | ".join(cells) + " |")
+    lines += ["", "Değerler dengeli doğruluk (ortalama ± std).", "",
+              "## 9. Ablasyon: seçilen gen sayısı k (nested CV, diğer ayarlar iç döngüde aranıyor)", "",
+              "| Yöntem | " + " | ".join(f"k={k}" for k in K_CURVE) + " |", "|---|" + "---|" * len(K_CURVE)]
+    for m in kc.method.unique():
+        g = kc[kc.method == m]
+        lines.append(f"| {m} | " + " | ".join(tr_num(g[g.k == k].balanced_accuracy.mean()) for k in K_CURVE) + " |")
+    lines += ["", "Değerler dengeli doğruluk ortalaması (25 dış kat). Şekil: `fig12_k_egrisi`.", ""]
+    return lines
+
+
+def section_interpret(lc, stab, n_folds, imp, desc):
+    lines = ["## 10. Öğrenme eğrileri", "",
+             "Model en sık seçilen ayarla sabit; 5 katlı CV × 5 seed, dengeli doğruluk (`src/interpret.py`).", "",
+             "| Yöntem | Ayar | Eğitim (en büyük n) | Doğrulama (en küçük n) | Doğrulama (en büyük n) |",
+             "|---|---|---|---|---|"]
+    for m in lc.method.unique():
+        g = lc[lc.method == m].groupby("n_train")[["train", "valid"]].mean()
+        lines.append(f"| {m} | `{lc[lc.method == m].params.iloc[0]}` | {tr_num(g.train.iloc[-1])} | "
+                     f"{tr_num(g.valid.iloc[0])} (n={g.index[0]}) | {tr_num(g.valid.iloc[-1])} (n={g.index[-1]}) |")
+    welch = pd.read_csv(ROOT / "data" / "processed" / "golub_train_welch.csv")
+    eda_top50 = set(welch.nsmallest(50, "p")["Gene Accession Number"])
+    top = stab.sort_values(ascending=False)
+    always = top[top == n_folds]
+    lines += ["", f"## 11. Gen seçim kararlılığı ({n_folds} dış eğitim katı, k=50)", "",
+              f"- Her katta seçilen gen sayısı: {len(always)}",
+              f"- En az bir katta seçilen farklı gen sayısı: {int((stab > 0).sum())}",
+              f"- {n_folds} katın hepsinde seçilen genlerden EDA'nın (yalnız 38 eğitim) Welch ilk 50'sinde olan: "
+              f"{len(set(always.index) & eda_top50)} / {len(always)}", "",
+              "| Prob | Seçildiği kat | Açıklama |", "|---|---|---|"]
+    lines += [f"| {p} | {int(c)} / {n_folds} | {desc.get(p, '')} |" for p, c in top.head(15).items()]
+    lines += ["", "## 12. Gen önemleri (38/34 son modeli, seed=42)", "",
+              "Model önemi: LR/doğrusal SVM'de |katsayı|, RO'da Gini; seçilen genler üzerinde toplam 1. "
+              "Permutation importance: 34 testte genin değerlerini karıştırınca AUC düşüşü (50 tekrar).", ""]
+    for m in imp.method.unique():
+        g = imp[imp.method == m]
+        lines += [f"**{m}** — seçilen gen: {g.k.iloc[0]}, test AUC: {tr_num(g.base_auc.iloc[0])}, "
+                  f"önemi > 0 olan gen: {int((g.importance > 0).sum())}", "",
+                  "| Prob | Model önemi (pay) | AUC düşüşü (ort ± std) | 25 katta seçilme | Açıklama |",
+                  "|---|---|---|---|---|"]
+        key = "model_importance" if g.model_importance.notna().all() else "importance"
+        lines += [f"| {r.probe} | {'—' if pd.isna(r.model_importance) else tr_num(r.model_importance, 3)} | "
+                  f"{tr_num(r.importance, 4)} ± {tr_num(r.importance_std, 4)} | "
+                  f"{int(stab.get(r.probe, 0))} | {desc.get(r.probe, '')} |"
+                  for r in g.nlargest(8, key).itertuples()]
+        lines.append("")
+    return lines
 
 
 def p_fmt(p):
@@ -178,6 +253,23 @@ def main():
     md += section_ablation_inner(nf)
     md += section_stats(nf, fp)
     md += section_figures(nf, npred)
+
+    ab = cached_df("golub_ablation_preproc", lambda: run_preproc_ablation(Xv, yv, ids))
+    kc = cached_df("golub_kcurve", lambda: run_k_curve(Xv, yv, ids))
+    md += section_ablation(nf, ab, kc)
+
+    ni = pd.read_csv(RESULTS / "golub_nested_inner.csv")
+    lc = cached_df("golub_learning_curves", lambda: run_learning_curves(Xv, yv, nf))
+    stab, n_folds = selection_stability(Xv, yv, X.columns)
+    imp = cached_df("golub_perm_importance", lambda: permutation_importance_fixed(Xv, yv, is_train, X.columns))
+    desc = gene_descriptions()
+    md += section_interpret(lc, stab, n_folds, imp, desc)
+    figs = []
+    for lang in ("tr", "en"):
+        figs += [plot_k_curve(kc, "fig12_k_egrisi", lang), plot_hparam(ni, "fig13_hiperparametre", lang),
+                 plot_learning(lc, "fig14_ogrenme_egrisi", lang),
+                 plot_importance(imp, desc, "fig15_gen_onemi", lang)]
+    md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
     REPORT.write_text("\n".join(md), encoding="utf-8")
     print(f"Yazıldı: {REPORT}")

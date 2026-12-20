@@ -124,3 +124,114 @@ def plot_confusion(folds, base, lang="tr"):
             ax.set_ylabel(t["true"], fontsize=6.5)
     fig.tight_layout()
     return save_fig(fig, _name(base, lang))
+
+
+T["tr"].update({"k": "Seçilen gen sayısı (k, log ölçek)", "n_train": "Eğitim hastası sayısı",
+                "train": "eğitim", "valid": "doğrulama", "inner": "İç CV dengeli doğruluk",
+                "imp": "Model önemi (pay)", "C": "C (log ölçek)"})
+T["en"].update({"k": "Number of selected genes (k, log scale)", "n_train": "Number of training patients",
+                "train": "training", "valid": "validation", "inner": "Inner-CV balanced accuracy",
+                "imp": "Model importance (share)", "C": "C (log scale)"})
+
+
+def plot_k_curve(kc, base, lang="tr"):
+    """k-performans eğrisi: her k için 25 dış katın ortalama dengeli doğruluğu."""
+    t = T[lang]
+    fig, ax = plt.subplots(figsize=(FIG_WIDTH, 1.9))
+    for m in kc["method"].unique():
+        g = kc[kc.method == m].groupby("k")["balanced_accuracy"].agg(["mean", "std"])
+        # ±std bantları (0,05–0,13) eğriler arasındaki farktan çok büyük olduğu için şekli boğuyordu;
+        # yalnız ortalamayı çiziyoruz, std değerleri tabloda veriliyor
+        ax.plot(g.index, g["mean"], marker="o", ms=3, lw=1, color=METHOD_COLORS[m], label=t[m])
+    ax.set_xscale("log")
+    ax.set_xticks(sorted(kc["k"].unique())); ax.set_xticklabels(sorted(kc["k"].unique()))
+    ax.set(xlabel=t["k"], ylabel=t["balanced_accuracy"])
+    ax.grid(alpha=0.3); ax.legend(frameon=False, fontsize=6)
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
+
+
+def plot_hparam(inner, base, lang="tr"):
+    """Hiperparametre duyarlılığı: iç döngüde her ayarın 25 dış kat üzerinden ortalama skoru.
+    (a) EN-LR: C, çizgiler l1_ratio (k=50)  (b) doğrusal SVM: C, çizgiler k  (c) RO: k, çizgiler max_features."""
+    t = T[lang]
+    fig, axes = plt.subplots(1, 3, figsize=(FIG_WIDTH, 1.75), sharey=True)
+    styles = ["-", "--", ":"]
+    lr = inner[(inner.method == "ElasticNet-LR") & (inner.select__k == 50)]
+    for s, (r, g) in zip(styles, lr.groupby("clf__l1_ratio")):
+        g = g.groupby("clf__C")["inner_bacc"].mean()
+        axes[0].plot(g.index, g.values, s, color=METHOD_COLORS["ElasticNet-LR"], lw=1,
+                     label=f"l1={_dec(r, lang, 1)}")
+    sv = inner[(inner.method == "SVM") & (inner.clf__kernel == "linear")]
+    for s, (k, g) in zip(styles, sv.groupby("select__k")):
+        g = g.groupby("clf__C")["inner_bacc"].mean()
+        axes[1].plot(g.index, g.values, s, color=METHOD_COLORS["SVM"], lw=1, label=f"k={int(k)}")
+    rf = inner[(inner.method == "RandomForest") & (inner.clf__min_samples_leaf == 1)]
+    for s, (mf, g) in zip(styles, rf.groupby("clf__max_features")):
+        g = g.groupby("select__k")["inner_bacc"].mean()
+        axes[2].plot(g.index, g.values, s, color=METHOD_COLORS["RandomForest"], lw=1, marker="o", ms=2,
+                     label=f"mf={mf}")
+    ticks = [sorted(lr.clf__C.unique()), sorted(sv.clf__C.unique()), sorted(rf.select__k.unique())]
+    for ax, title, tk in zip(axes, ["(a) " + t["short"]["ElasticNet-LR"], "(b) SVM (lin.)",
+                                    "(c) " + t["short"]["RandomForest"]], ticks):
+        ax.set_xscale("log"); ax.set_title(title, fontsize=7); ax.grid(alpha=0.3)
+        ax.set_xticks(tk); ax.minorticks_off()
+        ax.set_xticklabels([_dec(v, lang, 0) if v >= 1 else _dec(v, lang, 3).rstrip("0") for v in tk],
+                           fontsize=5, rotation=45)
+        ax.legend(frameon=False, fontsize=5, handlelength=1.5, loc="lower right")
+    axes[0].set_xlabel(t["C"], fontsize=6.5); axes[1].set_xlabel(t["C"], fontsize=6.5)
+    axes[2].set_xlabel("k", fontsize=6.5)
+    axes[0].set_ylabel(t["inner"], fontsize=6.5)
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
+
+
+def plot_learning(lc, base, lang="tr"):
+    """Öğrenme eğrileri: düz çizgi eğitim, kesikli çizgi doğrulama skoru (5 seed ortalaması ± std)."""
+    t = T[lang]
+    methods = list(lc["method"].unique())
+    fig, axes = plt.subplots(1, len(methods), figsize=(FIG_WIDTH, 1.6), sharey=True)
+    for ax, m in zip(axes, methods):
+        g = lc[lc.method == m].groupby("n_train")[["train", "valid"]].agg(["mean", "std"])
+        for col, ls in [("train", "-"), ("valid", "--")]:
+            mu, sd = g[(col, "mean")], g[(col, "std")]
+            ax.plot(g.index, mu, ls, color=METHOD_COLORS[m], lw=1, label=t[col])
+            ax.fill_between(g.index, mu - sd, np.minimum(mu + sd, 1), color=METHOD_COLORS[m], alpha=0.12, lw=0)
+        ax.set_title(t["short"][m], fontsize=7); ax.grid(alpha=0.3)
+        ax.set_xlabel(t["n_train"], fontsize=6)
+    axes[0].set_ylabel(t["balanced_accuracy"], fontsize=6.5)
+    axes[0].legend(frameon=False, fontsize=5.5, loc="lower right")
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
+
+
+def plot_importance(imp, desc, base, lang="tr", top=8, col="model_importance"):
+    """Her yöntemin en önemli `top` geni (38/34 son modeli). Varsayılan: modelin kendi önemi
+    (|katsayı| ya da Gini), seçilen genler üzerinde toplamı 1. Permutation importance tabloda veriliyor;
+    tek gen karıştırınca AUC neredeyse hiç değişmediği için şekilde ayırt edici değil."""
+    t = T[lang]
+    methods = list(imp["method"].unique())
+    fig, axes = plt.subplots(len(methods), 1, figsize=(FIG_WIDTH, 3.4))
+    for ax, m in zip(axes, methods):
+        g = imp[imp.method == m]
+        use = col if g[col].notna().all() else "importance"  # RBF SVM'de model önemi yok
+        g = g.nlargest(top, use).iloc[::-1]
+        labels = [f"{gene_label(desc, p)}" for p in g.probe]
+        ax.barh(range(len(g)), g[use], color=METHOD_COLORS[m], alpha=0.8)
+        ax.set_yticks(range(len(g))); ax.set_yticklabels(labels, fontsize=5.5)
+        ax.set_title(t[m], fontsize=7, loc="left", pad=2); ax.grid(axis="x", alpha=0.3)
+        ax.tick_params(axis="x", labelsize=5.5)
+    axes[-1].set_xlabel(t["imp"], fontsize=6.5)
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
+
+
+def gene_label(desc, probe):
+    """Şekilde kısa etiket: gen sembolü + prob kimliği. Golub açıklamaları çoğunlukla sembolle başlıyor
+    ("CST3 Cystatin C ..."); "GB DEF = ..." biçimindekilerde '=' sonrasının son kelimesini alıyoruz."""
+    d = str(desc.get(probe, probe))
+    if d.startswith("GB DEF"):
+        sym = d.split("=", 1)[1].split()[-2] if "=" in d else probe
+    else:
+        sym = d.split()[0]
+    return f"{sym[:12]} ({probe})"
