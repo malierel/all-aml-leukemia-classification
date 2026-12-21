@@ -26,7 +26,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.config import CLASS_COLORS, FIG_WIDTH, GSE7186_DIR, PROCESSED, SEED
 from src.eda_compare import load_common
 from src.load_gse7186 import load_gse7186
-from src.plotting import save_fig
+from src.plotting import save_fig_tr_en as save_fig  # TR + EN (_en) sürümü birlikte kaydediliyor
 
 ANNOT = GSE7186_DIR / "GPL4861.annot.gz"
 FDR = 0.05

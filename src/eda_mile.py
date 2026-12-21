@@ -18,7 +18,7 @@ from src.config import CLASS_COLORS, FIG_WIDTH, PROCESSED, SEED
 from src.eda_quality import load_both
 from src.gene_mapping import collapse, probe_to_symbol
 from src.load_mile import load_mile
-from src.plotting import save_fig
+from src.plotting import save_fig_tr_en as save_fig  # TR + EN (_en) sürümü birlikte kaydediliyor
 from src.preprocess import clip_log2
 
 INV = {0: "ALL", 1: "AML"}

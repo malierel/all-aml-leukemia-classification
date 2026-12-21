@@ -22,7 +22,7 @@ from statsmodels.stats.multitest import multipletests
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.config import CLASS_COLORS, FIG_WIDTH, SEED, SET_COLORS
 from src.eda_dimred import prepare
-from src.plotting import save_fig
+from src.plotting import save_fig_tr_en as save_fig  # TR + EN (_en) sürümü birlikte kaydediliyor
 
 FDR = 0.05
 SET_TR = {"train": "Eğitim", "test": "Test"}

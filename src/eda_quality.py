@@ -19,7 +19,7 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.config import CLASS_COLORS, FIG_WIDTH
 from src.load_golub import load_split
-from src.plotting import save_fig
+from src.plotting import save_fig_tr_en as save_fig  # TR + EN (_en) sürümü birlikte kaydediliyor
 from src.preprocess import HIGH, LOW  # Kırpma sınırlarını tek yerde tutuyoruz
 
 INV = {0: "ALL", 1: "AML"}

@@ -19,7 +19,7 @@ from statsmodels.stats.multitest import multipletests
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.config import CLASS_COLORS, FIG_WIDTH, PROCESSED
 from src.load_golub import load_split
-from src.plotting import save_fig
+from src.plotting import save_fig_tr_en as save_fig  # TR + EN (_en) sürümü birlikte kaydediliyor
 from src.preprocess import clip_log2
 
 FDR = 0.05     # Yanlış keşif oranı eşiği: "anlamlı" dediğimiz genlerin en fazla %5'i şans eseri olabilir

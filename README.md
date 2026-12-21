@@ -56,7 +56,7 @@ python scripts/run_models.py
 
 `run_eda.py` şunları üretiyor:
 
-- `figures/fig02`–`fig08d`: EDA şekilleri (PDF + 300 dpi PNG)
+- `figures/fig02`–`fig08d`: EDA şekilleri (PDF + 300 dpi PNG); her biri Türkçe ve İngilizce (`_en` ekli) iki sürümde
 - `reports/eda_sonuclari.md`: her sayının değeri ve hangi betikten ya da şekilden geldiği
 - `reports/eda_latex_taslak.tex`: kod çıktılarından otomatik oluşan EDA metni taslağı
 - `data/processed/`: ara çıktılar (MILE ve GSE7186 önbelleği, ortak gen matrisleri, t-testi sonuçları)

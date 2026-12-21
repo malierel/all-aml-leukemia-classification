@@ -21,7 +21,7 @@ from sklearn.metrics import silhouette_score
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.config import CLASS_COLORS, FIG_WIDTH, SEED, SET_COLORS
 from src.eda_quality import load_both
-from src.plotting import save_fig
+from src.plotting import save_fig_tr_en as save_fig  # TR + EN (_en) sürümü birlikte kaydediliyor
 from src.preprocess import clip_log2
 
 MARKERS = {"train": "o", "test": "^"}  # Eğitim hastaları daire, test hastaları üçgen
