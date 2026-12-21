@@ -509,7 +509,7 @@ En sık seçilen ayarlar (seçilme sayısı):
 | mile | 300 | 0,979 ± 0,012 | 0,996 | 200 |
 | mile | 1000 | 0,979 ± 0,013 | 0,996 | 200 |
 
-Üretilen dosyalar: `figures/fig20_tum_yontemler.pdf`, `figures/fig21_mlp_kayip.pdf`, `figures/fig20_tum_yontemler_en.pdf`, `figures/fig21_mlp_kayip_en.pdf`
+Üretilen dosyalar: `figures/fig20_tum_yontemler.pdf`, `figures/fig21_mlp_kayip.pdf`, `figures/fig26_k_ve_kayip.pdf`, `figures/fig20_tum_yontemler_en.pdf`, `figures/fig21_mlp_kayip_en.pdf`, `figures/fig26_k_ve_kayip_en.pdf`
 
 ## 17. Hata analizi (nested CV dış kat tahminleri; 3 ana + 2 bonus yöntem × 5 seed = hasta başına 25 tahmin)
 
@@ -771,3 +771,50 @@ En sık seçilen ayarlar (seçilme sayısı):
 | TabPFN | RandomForest | 0,019 | 0,38 | 1,000 |
 
 Üretilen dosyalar: `figures/fig23_gse7186_cv_kutu.pdf`, `figures/fig24_gse7186_roc_pr.pdf`, `figures/fig25_gse7186_karisiklik.pdf`, `figures/fig23_gse7186_cv_kutu_en.pdf`, `figures/fig24_gse7186_roc_pr_en.pdf`, `figures/fig25_gse7186_karisiklik_en.pdf`
+
+## 20. AS1 testi ve aktarımda etiketsiz eşik kalibrasyonu
+
+### 20a. Golub nested BalAcc %100'den anlamlı ölçüde düşük mü? (tek örneklem düzeltmeli t, H0: ort. = 1)
+
+| Yöntem | Ortalama | %95 Gİ (kırpılmamış) | Tek yönlü p | Holm p | 1,0 olan kat |
+|---|---|---|---|---|---|
+| ElasticNet-LR | 0,955 | [0,884–1,026] | 0,100 | 0,280 | 13/25 |
+| SVM | 0,961 | [0,916–1,005] | 0,041 | 0,207 | 11/25 |
+| RandomForest | 0,945 | [0,862–1,028] | 0,093 | 0,280 | 14/25 |
+| MLP | 0,954 | [0,897–1,011] | 0,054 | 0,217 | 11/25 |
+| TabPFN | 0,959 | [0,892–1,026] | 0,107 | 0,280 | 14/25 |
+
+Nadeau–Bengio düzeltmeli varyansla; `src/threshold_shift.py::as1_test`.
+
+### 20b. Etiketsiz eşik: hedef skorlarına 2 bileşenli GMM (yalnız z-skorlu aktarım, 5 seed ortalaması)
+
+Eşik hedefin kendi skorlarından etiket kullanmadan seçilir; etiketler yalnız ölçümde kullanılır. Yöntem sonuçlardan önce seçildi ve bütün yön ve yöntemlere aynen uygulandı.
+
+| Yön | Yöntem | Eşik | BalAcc | Recall | Specificity | Tahmini AML oranı | Gerçek AML oranı |
+|---|---|---|---|---|---|---|---|
+| g2m | ElasticNet-LR | varsayılan | 0,956 | 0,961 | 0,951 | 0,431 | 0,420 |
+| g2m | ElasticNet-LR | GMM | 0,956 | 0,971 | 0,942 | 0,441 | 0,420 |
+| g2m | SVM | varsayılan | 0,955 | 0,956 | 0,954 | 0,428 | 0,420 |
+| g2m | SVM | GMM | 0,955 | 0,981 | 0,928 | 0,453 | 0,420 |
+| g2m | RandomForest | varsayılan | 0,946 | 0,927 | 0,966 | 0,409 | 0,420 |
+| g2m | RandomForest | GMM | 0,771 | 0,915 | 0,627 | 0,600 | 0,420 |
+| m2g | ElasticNet-LR | varsayılan | 0,882 | 0,888 | 0,877 | 0,389 | 0,347 |
+| m2g | ElasticNet-LR | GMM | 0,881 | 0,928 | 0,834 | 0,431 | 0,347 |
+| m2g | SVM | varsayılan | 0,904 | 0,888 | 0,919 | 0,361 | 0,347 |
+| m2g | SVM | GMM | 0,904 | 0,888 | 0,919 | 0,361 | 0,347 |
+| m2g | RandomForest | varsayılan | 0,985 | 0,992 | 0,979 | 0,358 | 0,347 |
+| m2g | RandomForest | GMM | 0,989 | 1,000 | 0,979 | 0,361 | 0,347 |
+| g2a | ElasticNet-LR | varsayılan | 0,956 | 1,000 | 0,912 | 0,261 | 0,190 |
+| g2a | ElasticNet-LR | GMM | 0,964 | 0,991 | 0,937 | 0,240 | 0,190 |
+| g2a | SVM | varsayılan | 0,960 | 1,000 | 0,920 | 0,255 | 0,190 |
+| g2a | SVM | GMM | 0,974 | 1,000 | 0,949 | 0,231 | 0,190 |
+| g2a | RandomForest | varsayılan | 0,969 | 0,991 | 0,947 | 0,231 | 0,190 |
+| g2a | RandomForest | GMM | 0,912 | 0,852 | 0,971 | 0,185 | 0,190 |
+| m2a | ElasticNet-LR | varsayılan | 0,954 | 1,000 | 0,908 | 0,264 | 0,190 |
+| m2a | ElasticNet-LR | GMM | 0,956 | 0,913 | 0,998 | 0,175 | 0,190 |
+| m2a | SVM | varsayılan | 0,974 | 1,000 | 0,949 | 0,231 | 0,190 |
+| m2a | SVM | GMM | 0,982 | 0,974 | 0,990 | 0,193 | 0,190 |
+| m2a | RandomForest | varsayılan | 0,980 | 1,000 | 0,959 | 0,223 | 0,190 |
+| m2a | RandomForest | GMM | 0,880 | 0,965 | 0,794 | 0,350 | 0,190 |
+
+GMM eşiğinin varsayılandan iyi olduğu seed sayısı (5 üzerinden): g2a/ElasticNet-LR: 4, g2a/RandomForest: 1, g2a/SVM: 5, g2m/ElasticNet-LR: 4, g2m/RandomForest: 0, g2m/SVM: 2, m2a/ElasticNet-LR: 3, m2a/RandomForest: 0, m2a/SVM: 3, m2g/ElasticNet-LR: 4, m2g/RandomForest: 1, m2g/SVM: 0

@@ -41,6 +41,7 @@ from src.error_analysis import (golub_correlations, golub_profile, load_preds, m
                                  patient_errors)
 from src.load_mile import read_metadata, select_all_aml
 from src.stats_compare import mcnemar_tests, nested_tests
+from src.threshold_shift import as1_test, threshold_shift, threshold_summary
 
 REPORT = ROOT / "reports" / "model_sonuclari.md"
 FORCE = "--force" in sys.argv
@@ -340,6 +341,33 @@ def section_interpret(lc, stab, n_folds, imp, desc):
                   f"{int(stab.get(r.probe, 0))} | {desc.get(r.probe, '')} |"
                   for r in g.nlargest(8, key).itertuples()]
         lines.append("")
+    return lines
+
+
+def section_as1_threshold(nested_all, transfer_preds):
+    """20. bölüm: AS1'in istatistiksel cevabı ve aktarımda etiketsiz eşik kalibrasyonu."""
+    a = as1_test(nested_all)
+    holm = multipletests(a.p_one_sided, method="holm")[1]
+    lines = ["## 20. AS1 testi ve aktarımda etiketsiz eşik kalibrasyonu", "",
+             "### 20a. Golub nested BalAcc %100'den anlamlı ölçüde düşük mü? (tek örneklem düzeltmeli t, H0: ort. = 1)", "",
+             "| Yöntem | Ortalama | %95 Gİ (kırpılmamış) | Tek yönlü p | Holm p | 1,0 olan kat |", "|---|---|---|---|---|---|"]
+    for (_, r), h in zip(a.iterrows(), holm):
+        lines.append(f"| {r.method} | {tr_num(r['mean'])} | [{tr_num(r.lo)}–{tr_num(r.hi)}] | {p_fmt(r.p_one_sided)} | "
+                     f"{p_fmt(h)} | {r.folds_at_1}/{r.n_folds} |")
+    lines += ["", "Nadeau–Bengio düzeltmeli varyansla; `src/threshold_shift.py::as1_test`.", "",
+              "### 20b. Etiketsiz eşik: hedef skorlarına 2 bileşenli GMM (yalnız z-skorlu aktarım, 5 seed ortalaması)", "",
+              "Eşik hedefin kendi skorlarından etiket kullanmadan seçilir; etiketler yalnız ölçümde kullanılır. "
+              "Yöntem sonuçlardan önce seçildi ve bütün yön ve yöntemlere aynen uygulandı.", "",
+              "| Yön | Yöntem | Eşik | BalAcc | Recall | Specificity | Tahmini AML oranı | Gerçek AML oranı |",
+              "|---|---|---|---|---|---|---|---|"]
+    r = threshold_shift(transfer_preds)
+    for _, x in threshold_summary(r).iterrows():
+        lines.append(f"| {x.direction} | {x.method} | {x.threshold} | {tr_num(x.balanced_accuracy)} | {tr_num(x.recall)} | "
+                     f"{tr_num(x.specificity)} | {tr_num(x.pred_aml_rate)} | {tr_num(x.true_aml_rate)} |")
+    w = r.pivot_table(index=["direction", "method", "seed"], columns="threshold", values="balanced_accuracy")
+    up = (w["GMM"] > w["varsayılan"] + 1e-12).groupby(level=[0, 1]).sum()
+    lines += ["", "GMM eşiğinin varsayılandan iyi olduğu seed sayısı (5 üzerinden): "
+              + ", ".join(f"{d}/{m}: {int(v)}" for (d, m), v in up.items()), ""]
     return lines
 
 
@@ -649,6 +677,9 @@ def main():
                  plot_confusion(af, "fig25_gse7186_karisiklik", lang)]
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
+    gn_all = pd.concat([pd.read_csv(RESULTS / "golub_nested_folds.csv")]
+                       + [pd.read_csv(RESULTS / f"bonus_{n}_golub_nested_folds.csv") for n in BONUS_JOBS])
+    md += section_as1_threshold(gn_all, pd.concat([tp, atp]))
     REPORT.write_text("\n".join(md), encoding="utf-8")
     print(f"Yazıldı: {REPORT}")
 
