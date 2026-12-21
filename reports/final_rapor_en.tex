@@ -1,0 +1,306 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts % \thanks ile ilk sayfaya dipnot koyabilmek için
+% --- Paketler (ara raporla aynı) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../figures/}} % Şekiller önce figures/ (Overleaf), bulunamazsa ../figures/ (yerel)
+\usepackage{booktabs}
+\usepackage{makecell}
+% Şekil/tablo ile metin arasındaki boşlukları biraz daraltıyoruz (6 sayfa sınırı); yazı tipi ve kenar boşlukları şablondaki gibi
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+% =====================================================================
+% FINAL REPORT (EN): English version of final_rapor_tr.tex with the same numbers.
+% Figures use the *_en.pdf versions; tables come from tablolar/*_en.tex (scripts/make_report_tables.py).
+% Page limit: at most 6 pages including references.
+% =====================================================================
+
+\begin{document}
+
+\title{Leakage-Free Nested Validation for ALL/AML Leukemia Subtype Classification: Three Datasets, Five Methods
+\thanks{Video: \todo{video URL}. Code repository: \url{https://github.com/malierel/all-aml-leukemia-classification}}}
+
+\author{\IEEEauthorblockN{Mehmet Ali Erel}
+\IEEEauthorblockA{Student No: 503020260086\\
+Machine Learning and Anomaly Detection}}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{abstract}
+Studies on the Golub dataset often report close to 100\% accuracy for separating ALL from AML, but several of them select genes outside the validation loop. We fit every learning step (filtering, scaling, Welch gene selection) on the training fold only and evaluated the pipeline with 5$\times$5 nested cross-validation (nested CV) on three datasets: Golub (72 patients), MILE (1,292 patients, HG-U133 Plus 2.0) and GSE7186 (121 pediatric patients, two-channel cDNA). Elastic-net logistic regression, SVM, random forest, an MLP and TabPFN~v2 were compared on the same outer folds. On Golub, nested CV gave a balanced accuracy of 0.945--0.961 and a ROC-AUC of 0.991--0.995, and no difference between methods was significant under corrected tests. Balanced accuracy was 0.978--0.986 on MILE and 0.946--0.986 on GSE7186. With each dataset z-scored on its own, models selected on Golub reached 0.946--0.962 on MILE, while transfer collapsed when the raw data were merged. In a random-label check, moving gene selection outside the folds raised the AUC from 0.418 to 0.911. With samples this small, leakage changes the result far more than the choice of method does.
+\end{abstract}
+
+\begin{IEEEkeywords}
+gene expression, acute leukemia, nested cross-validation, data leakage, feature selection, TabPFN
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+Acute leukemias fall into two main groups: acute lymphoblastic leukemia (ALL), which arises from lymphoid precursors, and acute myeloid leukemia (AML), which arises from myeloid precursors. The subtypes are treated differently, so a misclassification lowers the chance of successful treatment and causes unnecessary toxicity~\cite{golub1999}. A gene expression profile can make this distinction, usually made from morphology and immunophenotyping, with one molecular measurement~\cite{golub1999,haferlach2010}.
+
+In microarray data the number of features is many times the number of samples ($p \gg n$); the Golub data have 7,129 probes for 72 patients~\cite{golub1999}. Feature selection is therefore unavoidable~\cite{saeys2007}. When it happens outside the validation loop, information from the test patients leaks into the model and the error looks lower than it is~\cite{ambroise2002,varma2006}. Several recent studies that report near-100\% accuracy on Golub show this risk (Section~\ref{sec:lit}).
+
+\textbf{Research questions:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{RQ1:} With feature selection and tuning inside nested CV, is performance significantly below the 100\% accuracy often reported?
+  \item \textbf{RQ2:} Do Golub models keep their performance on the independent MILE data from another platform (HG-U133 Plus 2.0)?
+  \item \textbf{RQ3:} Under class imbalance (65\% ALL / 35\% AML), do accuracy, balanced accuracy and ROC-AUC rank the methods differently?
+  \item \textbf{RQ4:} Do the findings hold on a third dataset from another technology (two-channel cDNA)?
+\end{itemize}
+
+\textbf{Contributions:} a leakage-free pipeline and evidence for it (on random labels the correct pipeline gives a ROC-AUC of 0.418, the path that selects genes on all 72 patients gives 0.911); three main methods and two bonus models (MLP, TabPFN~v2) evaluated with the same 5$\times$5 nested CV protocol on three datasets; six ablations, patient- and subclass-level error analysis, and baselines that include Golub's weighted voting.
+
+% =====================================================================
+\section{Related Work}\label{sec:lit}
+Golub et al.~\cite{golub1999} separated ALL from AML with 50 signal-to-noise genes and a weighted vote, and unsupervised clustering also recovered the classes. SVMs~\cite{furey2000} and embedded gene selection with SVM-RFE~\cite{guyon2002} followed. Dudoit et al.~\cite{dudoit2002} found simple methods such as DLDA and k-NN competitive, and Díaz-Uriarte and Alvarez de Andrés~\cite{diaz2006} found random forests (RF) competitive. Selection methods are usually grouped into filter, wrapper and embedded methods~\cite{saeys2007}.
+
+Ambroise and McLachlan~\cite{ambroise2002} showed on the Golub data that selecting genes on the full data and then cross-validating understates the error. Varma and Simon~\cite{varma2006} showed that the bias remains when tuning is done in the same CV, while nested CV is almost unbiased, and Kapoor and Narayanan~\cite{kapoor2023} reported leakage across 17 scientific fields.
+
+In the last five years metaheuristic and hybrid feature selection methods have been common~\cite{almazrua2022,elemam2022,osama2023,yaqoob2024}. Ilyas et al.~\cite{ilyas2023} reported 98.44\% accuracy with 25 genes on the GSE9476 leukemia data, and deep learning models have also been proposed~\cite{mallick2023,alharbi2023}. On tabular data, however, tree-based models often beat deep models~\cite{grinsztajn2022}. TabPFN~\cite{hollmann2025} is strong on small samples, but its limit of about 500 features requires prior feature selection on expression data~\cite{zhou2025}. GenePT~\cite{chen2024} represents genes with LLM embeddings. The MILE study~\cite{kohlmann2008,haferlach2010} showed that gene expression could serve as a multicenter diagnostic tool, and Armstrong et al.~\cite{armstrong2002} showed that leukemias with MLL translocations have a distinct profile.
+
+\begin{table*}[t]
+\caption{Studies on the Golub data and this work (data in all studies: Golub, 72 patients)}
+\label{tab:lit}
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l L l l L L@{}}
+\toprule
+Author/Year & Preprocessing / feature selection & Method & Validation & Best result & Note (selection inside CV?) \\
+\midrule
+Golub 1999~\cite{golub1999} & SNR, 50 genes & Weighted voting & LOOCV + 38/34 test & 29/34 strong predictions, all correct & Inside; 5 samples uncertain \\
+Guyon 2002~\cite{guyon2002} & SVM-RFE, 2--16 genes & Linear SVM & LOOCV + test & Test error 0 with 8--16 genes & Outside; selection bias risk \\
+Ambroise 2002~\cite{ambroise2002} & SVM-RFE, SFS & SVM, FLD & 10-fold CV, .632+ & $\sim$5\% error & Inside; bias correction \\
+Dudoit 2002~\cite{dudoit2002} & Clipping, log$_{10}$; BW, 40 genes & DLDA, k-NN, CART & 2:1 split $\times$200 & Median 1 test error & Inside; simple methods suffice \\
+Díaz-Uriarte 2006~\cite{diaz2006} & RF importance, 2 genes & RF & .632+ bootstrap & .632+ error 0.075 & Inside; unstable gene list \\
+Elemam 2022~\cite{elemam2022} & $\chi^2$, F, MI + SFS, 5 genes & SVM, KNN, DT, RF & 10-fold CV & 100\% & Partly outside; accuracy only \\
+Mallick 2023~\cite{mallick2023} & No selection & 5-layer DNN & 80/20 split & 98.2--100\% & Not applicable; $\sim$15 test samples \\
+Yaqoob 2024~\cite{yaqoob2024} & RDO, 4--14 genes & XGBoost & 3-fold CV, LOOCV & 99.87--100\% & Outside; inconsistent sample count \\
+\midrule
+\textbf{This work} & Clipping, log$_2$, filter, z-score; Welch, $k$ in inner loop & EN-LR, SVM, RF, MLP, TabPFN & 38/34 + 5$\times$5 nested CV & Nested BalAcc 0.945--0.961, AUC 0.991--0.995 & Inside; same protocol on MILE and GSE7186 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Most studies in Table~\ref{tab:lit} report 95--100\% accuracy on Golub. None puts both feature selection and hyperparameter tuning inside nested CV, and in at least three the selection is partly or fully outside CV. Most report only accuracy despite class imbalance; with selection bias corrected~\cite{ambroise2002,diaz2006} the error rises to 5--7.5\%. None tests its findings on an independent dataset from another platform. We address these gaps with nested CV, balanced metrics and two external datasets.
+
+% =====================================================================
+\section{Datasets}\label{sec:veri}
+The \textbf{Golub data}~\cite{golub1999} (Kaggle, CC0) are Hu6800 measurements (7,129 probes, 58 of them AFFX controls) of bone marrow and peripheral blood from 72 patients, split into 38 training (27 ALL, 11 AML) and 34 test patients (20 ALL, 14 AML). The values are raw MAS signal: 28.49\% of the training values are negative, and 99.28\% of the negative values carry an ``Absent'' call. We therefore clipped the values to 20--16,000 as Dudoit et al.~\cite{dudoit2002} did and took log$_2$. The patient columns are not in numeric order (matching by order would mislabel 14 test patients), so labels were matched by patient number. In the training set 602 genes are significant at a Benjamini--Hochberg~\cite{benjamini1995} FDR $<0.05$. A small train--test scale difference (ALL patient means 7.020 vs.\ 6.895, $p=0.072$) mostly disappears after median-centering each patient: only 2 genes then differ significantly.
+
+The \textbf{MILE data}~\cite{haferlach2010} are Stage~I of an 11-center study (GSE13159, HG-U133 Plus 2.0). From 2,096 patients we kept eight ALL subclasses (750 patients) and six AML subclasses (542 patients); 1,211 samples are bone marrow and 81 peripheral blood. The values are already quantile normalized and compressed to 0--1, so no clipping or log was applied.
+
+\textbf{GSE7186}~\cite{andersson2007} contains 121 pediatric acute leukemias measured on a two-channel 27K cDNA array. The values are lowess-normalized, gene-centered log ratios against a universal reference RNA. After removing six healthy bone marrow samples, 98 ALL (87 B-lineage, 11 T-ALL) and 23 AML remain. Of the values 7.19\% are missing, and missingness does not differ between ALL and AML ($p=0.43$). It tests RQ4 with a different technology and unit.
+
+\textbf{Harmonization.} Probes were mapped to gene symbols with each platform's annotation, and probes with no symbol or with several genes were dropped. Among probes for the same gene we kept the one with the highest mean expression on Golub and MILE (on Golub the mean comes from the training set only) and averaged the probes on GSE7186 (4.36\% missing at gene level). Experiments within Golub and GSE7186 use their own features (7,071 non-AFFX probes and 9,677 genes); MILE and the transfer experiments use the common genes. When the raw data are merged, the first principal component explains 97.19\% of the variance and separates only the datasets; after z-scoring within each dataset the classes separate (class silhouette 0.35). For genes significant in the Golub training set, the AML--ALL difference has the same sign in MILE for 86.04\% and in GSE7186 for 80.55\%.
+
+\begin{table}[htbp]
+\caption{Datasets}
+\label{tab:veri}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}l L L L@{}}
+\toprule
+ & Golub~\cite{golub1999} & MILE~\cite{haferlach2010} & GSE7186~\cite{andersson2007} \\
+\midrule
+Access & Kaggle, CC0 & GEO GSE13159 & GEO GSE7186 \\
+Platform & Hu6800 (GPL80) & HG-U133 Plus 2.0 (GPL570) & 27K cDNA, two-channel (GPL4861) \\
+Scale & Raw MAS signal, with negatives & Quantile normalized, 0--1 & Log ratio (patient/reference) \\
+$n$ & 72 (38 train / 34 test) & 1,292 & 121 \\
+ALL / AML & 47 / 25 & 750 / 542 & 98 / 23 \\
+$p$ (probe $\to$ gene) & 7,129 $\to$ 5,033 & 54,675 $\to$ 21,655 & 21,370 $\to$ 9,677 \\
+Missing values & None & None & 7.19\% \\
+\midrule
+Common genes & \multicolumn{3}{l}{Golub--MILE 4,975; all three datasets 3,356} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Methods}\label{sec:yontem}
+\subsection{Leakage-Free Pipeline}
+Every step that learns from data sits in one scikit-learn~\cite{pedregosa2011} \texttt{Pipeline} and is fit on the training fold only (Fig.~\ref{fig:pipeline}). On Golub, after clipping and log$_2$, genes that do not exceed the floor in at least 10\% of the training-fold patients are removed. The threshold is low on purpose: AML is about 29\% of the training set, and a higher one could remove AML-only genes. On MILE and GSE7186 only constant genes are removed, and on GSE7186 missing values are first imputed with the training-fold median (median was chosen before seeing any results). The genes are then z-scored and the top $k$ are selected by the absolute Welch t statistic. All classifiers use balanced class weights.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{fig01_pipeline_en.pdf}
+\caption{Leakage-free pipeline and nested cross-validation. Steps in the dashed frame are learned on the training fold only; the test fold never enters a learning step.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Methods and Hyperparameter Search}
+We use three main methods: elastic-net penalized logistic regression (EN-LR)~\cite{zou2005}, SVM with linear and RBF kernels~\cite{cortes1995}, and a 300-tree random forest (RF)~\cite{breiman2001}. Table~\ref{tab:arama} lists the search spaces; $k$ is searched together with the hyperparameters of every method. The inner loop runs Grid Search over 5-fold stratified CV, and Randomized Search~\cite{bergstra2012} with the same budget is tried as an ablation. The best setting is chosen by balanced accuracy (BalAcc), with ROC-AUC breaking ties. The first run used AUC alone; inner-fold AUC reached 1 for many settings and the SVM labeled most patients ALL, so the rule was changed and both are compared in an ablation.
+
+\begin{table}[htbp]
+\caption{Search spaces and the most frequent setting in Golub nested CV (25 outer folds)}
+\label{tab:arama}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}l L L@{}}
+\toprule
+Method & Values searched (all with $k \in \{10, 50, 200\}$) & Most frequent (count) \\
+\midrule
+EN-LR & $C$: $10^{-2}$--$10^{2}$, 5 values, log; l1\_ratio: 0.1 / 0.5 / 0.9 & $C=0.01$, l1\_ratio $=0.1$; $k=10$ (7) and $k=50$ (7) \\
+SVM & Linear: $C$: $10^{-3}$--$10$, 5 values, log; RBF: $C$: 0.1--100, 4 values; $\gamma$: $10^{-3}$--$10^{-1}$, 3 values, log & Linear, $C=0.001$, $k=200$ (11) \\
+RF & max\_features: $\sqrt{p}$ / 0.3; min\_samples\_leaf: 1 / 3 & $\sqrt{p}$, leaf 1; $k=50$ (8) and $k=10$ (8) \\
+MLP & Hidden units: 32 / 128; dropout: 0.2 / 0.5; weight decay: $10^{-4}$ / $10^{-2}$ & dropout 0.2, wd $10^{-4}$, $k=10$; 32 units (7), 128 units (7) \\
+TabPFN & $k$ only & $k=200$ (13) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Bonus models.} B1 is an MLP with two hidden layers, dropout and AdamW weight decay; 20\% of the training fold is held out for early stopping (patience 30, at most 1000 epochs). The limit was 300 at first; when the best Golub epoch turned out to sit at that limit, it was raised to 1000 and both limits are compared in an ablation. B2 is the pretrained tabular transformer TabPFN~v2~\cite{hollmann2025}; because of its limit of about 500 features, Welch selects at most 200 genes and only $k$ is searched.
+
+\subsection{Validation, Metrics and Statistics}
+\textbf{(a) Fixed split:} model selection uses inner CV on the 38 training patients, and the 34 test patients are used after selection; the 5 seeds change only the models' own randomness. \textbf{(b) Nested CV:} on all 72 patients, 5-fold stratified outer CV is repeated with 5 seeds (42--46), giving 25 outer folds; all methods, and MILE and GSE7186, use the same protocol. \textbf{Transfer:} a model is selected on the source and measured once on the whole target; each dataset is z-scored per gene within itself without using labels.
+
+We report Accuracy, BalAcc, Precision, Recall, Specificity, F1 and ROC-AUC (AML as the positive class) as mean $\pm$ std. Because the training sets of the outer folds overlap, 95\% CIs and pairwise comparisons use the Nadeau--Bengio corrected t~\cite{nadeau2003}; we also use Friedman and Wilcoxon tests~\cite{demsar2006} with Holm correction. On the 38/34 split we use the exact McNemar test. The experiments ran on Python 3.12, scikit-learn 1.5.1, PyTorch 2.5.1 and TabPFN 2.0.9, with an RTX 2070 SUPER GPU for TabPFN.
+
+% =====================================================================
+\section{Results}\label{sec:sonuc}
+\subsection{Golub: Fixed Split and Nested CV}
+In nested CV the five methods reach a balanced accuracy of 0.945--0.961 and a ROC-AUC of 0.991--0.995 (Fig.~\ref{fig:kutu}, Fig.~\ref{fig:roc}). None of the differences is significant: the Friedman test gives $p=0.433$ for BalAcc and $p=0.507$ for AUC, and every pairwise corrected t comparison has a Holm-adjusted $p=1.000$. The MLP and TabPFN do not differ from the main methods either ($p=1.000$). Golub et al.'s weighted voting (Golub-WV) reaches 0.956 in the same pipeline; a decision tree (0.866) lags, but not significantly (Holm $p \geq 0.217$).
+
+On the 38/34 split the ranking changes: EN-LR gets 0.964, SVM 0.944 and RF 0.886 balanced accuracy. RF has a specificity of 1.000, but its AML recall drops to 0.771, so it misses on average 3 of the 14 AML patients. With 34 patients, none of these differences is significant under the exact McNemar test ($p \geq 0.75$). With a fixed split, the uncertainty shows in the bootstrap CIs, not the std across seeds (e.g., SVM BalAcc [0.85--1.00]). For RQ3, accuracy hides RF's weakness: in nested CV RF has the same accuracy as EN-LR (0.958) but the lowest balanced accuracy (0.945).
+
+\begin{table*}[t]
+\caption{Golub results: mean $\pm$ std with the 95\% CI below; the last column is the summed confusion matrix (AML positive). The best value for each metric is in bold.}
+\label{tab:golub}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{0.8}
+\input{tablolar/golub_en.tex}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig20_tum_yontemler_en.pdf}
+\caption{Balanced accuracy of the five methods over 25 outer folds in Golub and MILE nested CV. Dots are outer folds; diamonds are means.}
+\label{fig:kutu}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig10_roc_pr_en.pdf}
+\caption{ROC and PR curves in Golub nested CV. For each seed the outer-fold predictions of all 72 patients are pooled; curves are averaged over 5 seeds.}
+\label{fig:roc}
+\end{figure}
+
+\subsection{MILE and GSE7186}
+The same protocol gives narrower ranges on MILE (Table~\ref{tab:dis}): EN-LR reaches 0.986, SVM 0.984 and RF 0.978 balanced accuracy. With the larger sample, the Friedman ($p<0.001$) and Wilcoxon tests put EN-LR and SVM ahead of RF (Holm $p=0.003$ and $0.004$); the corrected t finds no significant difference ($p \geq 0.36$), and the differences are below 0.01. On GSE7186, EN-LR (0.986) and SVM (0.982) lead. RF again trails in AML recall (0.896), but not significantly (Friedman $p=0.096$). The bonus models do not differ on either dataset.
+
+\begin{table*}[t]
+\caption{Similar datasets: nested CV (5 folds $\times$ 5 seeds), mean $\pm$ std. CIs are in the supplementary material.}
+\label{tab:dis}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{tablolar/dis_en.tex}
+\end{table*}
+
+\textbf{Transfer (RQ2, RQ4).} Models selected on Golub reach 0.946--0.962 balanced accuracy on MILE (Table~\ref{tab:aktarim}). In the other direction EN-LR drops to 0.882 and SVM to 0.904, while RF stays at 0.985. Without z-scoring, the merged raw data mostly give chance-level results (0.500--0.774). Transfer from either source to GSE7186 gives 0.954--0.980 balanced accuracy and 0.996--0.999 AUC. Almost all errors are false positives: AML recall is 0.991--1.000 while specificity stays at 0.908--0.959. High AUC combined with lower specificity suggests that the decision threshold shifts between platforms; we have not tested this explanation.
+
+\begin{table}[htbp]
+\caption{Transfer: models are selected on the source and measured once on the whole target (BalAcc, mean of 5 seeds). Raw: merged without z-scoring.}
+\label{tab:aktarim}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{tablolar/aktarim_en.tex}
+\end{table}
+
+\subsection{Ablation}
+Each row of Table~\ref{tab:ablasyon} changes one step. The preprocessing steps change the result by at most 0.012. RF does slightly better without clipping and log (0.957), which fits the fact that trees are unaffected by monotone transforms. The expression filter has no effect, probably because Welch does not rank unexpressed genes highly anyway. PCA raises SVM to 0.980 and lowers RF to 0.842; neither difference is significant ($p=0.195$ and $0.205$). Randomized Search gives practically the same result as Grid Search with the same budget (difference $\leq 0.004$, $p \geq 0.83$). The inner selection criterion has the largest effect: selecting by AUC alone drops SVM to 0.768 and its AML recall to 0.584. The $k$ curve (Fig.~\ref{fig:k}a) stays within 0.937--0.976 between 5 and 1,000 genes with no clear peak. Raising the MLP epoch limit from 300 to 1000 moves BalAcc from 0.952 to 0.954, and training and validation loss fall together (Fig.~\ref{fig:k}b). On GSE7186, imputing with the mean or KNN instead of the median changes the result by at most 0.004 ($p \geq 0.83$).
+
+\begin{table}[htbp]
+\caption{Golub nested CV ablations (BalAcc, mean over 25 outer folds)}
+\label{tab:ablasyon}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{tablolar/ablasyon_en.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig26_k_ve_kayip_en.pdf}
+\caption{(a) Golub nested CV balanced accuracy against the number of selected genes $k$; for each $k$ the other settings are searched in the inner loop. (b) MLP training and validation loss (inner 20\% of the training fold); the vertical line is the median best epoch.}
+\label{fig:k}
+\end{figure}
+
+\subsection{Interpretability, Error Analysis and Cost}
+Among the most important genes of the final 38/34 models (Supplementary Fig.~S1), myeloid markers such as CD33, MPO and ELA2 stand out. Permutation importance is small (AUC drop below 0.005 on the 34 test patients) because the genes share information. With $k=50$, 126 distinct genes were selected over the 25 outer folds and 22 were selected in every fold; these include CD33, MPO and the B-cell markers CD19 and MB-1, and 10 of them are among the top 50 genes from the EDA.
+
+On Golub, 63 of 72 patients are never misclassified. Test patient 66 (AML) is called ALL in all 25 predictions of the five methods, and patient 67 (ALL) has an error rate of 0.76 (Supplementary Fig.~S2a). The error rate is not related to the Present call rate, scale deviation or class margin (Spearman $|\rho| \leq 0.142$, $p \geq 0.23$). On MILE, 1,210 of 1,292 patients are never misclassified, and the errors concentrate in mature B-ALL with t(8;14) (13 patients, mean error rate 0.194, Fisher Holm $p=0.010$; Supplementary Fig.~S2b).
+
+\textbf{Cost.} In Golub nested CV, search and training for one outer fold take on average 3.3~s for EN-LR, 1.5~s for SVM, 3.3~s for RF, 10.3~s for the MLP and 8.8~s for TabPFN (on GPU); on MILE the times are 15--34~s, with EN-LR the most expensive (34.3~s).
+
+% =====================================================================
+\section{Discussion}
+On all three datasets the differences between methods are small and not significant under corrected tests. When genes far outnumber patients, a few dozen genes carry the ALL/AML distinction; linear models being sufficient, and the most frequent SVM setting being a linear kernel with a very small $C$, fit this picture. RF's lower AML recall may come from the few AML patients being outvoted in the trees; the gap mostly closes on MILE, where there are many more patients. RF being best from MILE to Golub suggests its scale insensitivity helps across platforms.
+
+The gap between the 38/34 split and nested CV shows how much a single small test set can vary: with 14 AML patients in the test set, one patient moves AML recall by about 7 points, and the AML share differs (41\% in the test set vs.\ 29\% in training). Part of the 100\% results in the literature comes from this variance and part from selection outside validation~\cite{ambroise2002}; in our check, moving selection outside the folds raised the AUC on random labels from 0.418 to 0.911. Our results agree with Golub et al.'s 29 strong and correct predictions for 34 test patients; our Golub-WV reimplementation got all 30 of its strong predictions right. The MLP and TabPFN brought no gain on this small sample, in line with findings that tree-based and linear methods compete with deep networks on tabular data~\cite{grinsztajn2022}. TabPFN still reached the same level with only $k$ searched.
+
+\textbf{Limitations.} Golub has only 72 patients and its independent test set is a single split; GSE7186 covers only pediatric patients, and the threshold-shift explanation for transfer is untested. The inner selection criterion and the MLP epoch limit were changed after we saw results. Both are reported as ablations but may have added a slight optimistic bias. The 38/34 test set was also evaluated under the old criterion, so in practice it was used twice.
+
+\section{Conclusion and Future Work}
+RQ1: With leakage-free nested CV, Golub balanced accuracy is 0.945--0.961, below the 100\% reported elsewhere. RQ2: With each dataset z-scored on its own, Golub models reach 0.946--0.962 on MILE and 0.882--0.985 in the other direction; on raw merged data transfer collapses. RQ3: Accuracy hides that RF misses AML patients; balanced accuracy and recall expose it. RQ4: The findings hold on cDNA data: EN-LR and SVM lead, RF trails in AML recall, and transfer gives 0.954--0.980. Future work: unsupervised threshold calibration, RNA-seq data and finer subtypes.
+
+\section*{Acknowledgment}
+Claude Code (Claude Opus 5.5) was used in preparing the code and the text, and Google NotebookLM in reading the literature. All numbers are outputs of the code in the repository, and the author checked the content. The full statement is in Appendix A.
+
+% =====================================================================
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\bibitem{golub1999} T. R. Golub \textit{et al.}, ``Molecular classification of cancer: Class discovery and class prediction by gene expression monitoring,'' \textit{Science}, vol. 286, no. 5439, pp. 531--537, 1999, doi: \url{10.1126/science.286.5439.531}.
+\bibitem{furey2000} T. S. Furey \textit{et al.}, ``Support vector machine classification and validation of cancer tissue samples using microarray expression data,'' \textit{Bioinformatics}, vol. 16, no. 10, pp. 906--914, 2000, doi: \url{10.1093/bioinformatics/16.10.906}.
+\bibitem{guyon2002} I. Guyon, J. Weston, S. Barnhill, and V. Vapnik, ``Gene selection for cancer classification using support vector machines,'' \textit{Mach. Learn.}, vol. 46, pp. 389--422, 2002, doi: \url{10.1023/A:1012487302797}.
+\bibitem{dudoit2002} S. Dudoit, J. Fridlyand, and T. P. Speed, ``Comparison of discrimination methods for the classification of tumors using gene expression data,'' \textit{J. Amer. Stat. Assoc.}, vol. 97, no. 457, pp. 77--87, 2002, doi: \url{10.1198/016214502753479248}.
+\bibitem{ambroise2002} C. Ambroise and G. J. McLachlan, ``Selection bias in gene extraction on the basis of microarray gene-expression data,'' \textit{Proc. Natl. Acad. Sci. USA}, vol. 99, no. 10, pp. 6562--6566, 2002, doi: \url{10.1073/pnas.102102699}.
+\bibitem{saeys2007} Y. Saeys, I. Inza, and P. Larrañaga, ``A review of feature selection techniques in bioinformatics,'' \textit{Bioinformatics}, vol. 23, no. 19, pp. 2507--2517, 2007, doi: \url{10.1093/bioinformatics/btm344}.
+\bibitem{diaz2006} R. Díaz-Uriarte and S. Alvarez de Andrés, ``Gene selection and classification of microarray data using random forest,'' \textit{BMC Bioinformatics}, vol. 7, art. 3, 2006, doi: \url{10.1186/1471-2105-7-3}.
+\bibitem{varma2006} S. Varma and R. Simon, ``Bias in error estimation when using cross-validation for model selection,'' \textit{BMC Bioinformatics}, vol. 7, art. 91, 2006, doi: \url{10.1186/1471-2105-7-91}.
+\bibitem{kapoor2023} S. Kapoor and A. Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol. 4, no. 9, art. 100804, 2023, doi: \url{10.1016/j.patter.2023.100804}.
+\bibitem{haferlach2010} T. Haferlach \textit{et al.}, ``Clinical utility of microarray-based gene expression profiling in the diagnosis and subclassification of leukemia: Report from the International Microarray Innovations in Leukemia Study Group,'' \textit{J. Clin. Oncol.}, vol. 28, no. 15, pp. 2529--2537, 2010, doi: \url{10.1200/JCO.2009.23.4732}.
+\bibitem{kohlmann2008} A. Kohlmann \textit{et al.}, ``An international standardization programme towards the application of gene expression profiling in routine leukaemia diagnostics: The Microarray Innovations in LEukemia study prephase,'' \textit{Br. J. Haematol.}, vol. 142, no. 5, pp. 802--807, 2008, doi: \url{10.1111/j.1365-2141.2008.07261.x}.
+\bibitem{armstrong2002} S. A. Armstrong \textit{et al.}, ``MLL translocations specify a distinct gene expression profile that distinguishes a unique leukemia,'' \textit{Nat. Genet.}, vol. 30, no. 1, pp. 41--47, 2002, doi: \url{10.1038/ng765}.
+\bibitem{almazrua2022} H. AlMazrua and H. Alshamlan, ``A comprehensive survey of recent hybrid feature selection methods in cancer microarray gene expression data,'' \textit{IEEE Access}, vol. 10, pp. 71427--71449, 2022, doi: \url{10.1109/ACCESS.2022.3185226}.
+\bibitem{elemam2022} T. Elemam and M. Elshrkawey, ``A highly discriminative hybrid feature selection algorithm for cancer diagnosis,'' \textit{Sci. World J.}, vol. 2022, art. 1056490, 2022, doi: \url{10.1155/2022/1056490}.
+\bibitem{grinsztajn2022} L. Grinsztajn, E. Oyallon, and G. Varoquaux, ``Why do tree-based models still outperform deep learning on typical tabular data?,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS), Datasets and Benchmarks Track}, vol. 35, 2022, pp. 507--520, doi: \url{10.52202/068431-0037}.
+\bibitem{osama2023} S. Osama, H. Shaban, and A. A. Ali, ``Gene reduction and machine learning algorithms for cancer classification based on microarray gene expression data: A comprehensive review,'' \textit{Expert Syst. Appl.}, vol. 213, art. 118946, 2023, doi: \url{10.1016/j.eswa.2022.118946}.
+\bibitem{alharbi2023} F. Alharbi and A. Vakanski, ``Machine learning methods for cancer classification using gene expression data: A review,'' \textit{Bioengineering}, vol. 10, no. 2, art. 173, 2023, doi: \url{10.3390/bioengineering10020173}.
+\bibitem{ilyas2023} M. Ilyas, K. M. Aamir, S. Manzoor, and M. Deriche, ``Linear programming based computational technique for leukemia classification using gene expression profile,'' \textit{PLOS ONE}, vol. 18, no. 10, art. e0292172, 2023, doi: \url{10.1371/journal.pone.0292172}.
+\bibitem{mallick2023} P. K. Mallick \textit{et al.}, ``Convergent learning--based model for leukemia classification from gene expression,'' \textit{Pers. Ubiquitous Comput.}, vol. 27, pp. 1103--1110, 2023, doi: \url{10.1007/s00779-020-01467-3}.
+\bibitem{yaqoob2024} A. Yaqoob \textit{et al.}, ``Optimizing cancer classification: A hybrid RDO-XGBoost approach for feature selection and predictive insights,'' \textit{Cancer Immunol. Immunother.}, vol. 73, no. 12, art. 261, 2024, doi: \url{10.1007/s00262-024-03843-x}.
+\bibitem{chen2024} Y. Chen and J. Zou, ``Simple and effective embedding model for single-cell biology built from ChatGPT,'' \textit{Nat. Biomed. Eng.}, vol. 9, pp. 483--493, 2025, doi: \url{10.1038/s41551-024-01284-6}.
+\bibitem{hollmann2025} N. Hollmann \textit{et al.}, ``Accurate predictions on small data with a tabular foundation model,'' \textit{Nature}, vol. 637, no. 8045, pp. 319--326, 2025, doi: \url{10.1038/s41586-024-08328-6}.
+\bibitem{zhou2025} S. Zhou, V. Agarwal, A. Gopinath, and T. Kassis, ``The limitations of TabPFN for high-dimensional RNA-seq analysis,'' \textit{bioRxiv} (preprint), 2025, doi: \url{10.1101/2025.08.15.670537}.
+\bibitem{andersson2007} A. Andersson \textit{et al.}, ``Microarray-based classification of a consecutive series of 121 childhood acute leukemias: Prediction of leukemic and genetic subtype as well as of minimal residual disease status,'' \textit{Leukemia}, vol. 21, no. 6, pp. 1198--1203, 2007, doi: \url{10.1038/sj.leu.2404688}.
+\bibitem{benjamini1995} Y. Benjamini and Y. Hochberg, ``Controlling the false discovery rate: A practical and powerful approach to multiple testing,'' \textit{J. Roy. Stat. Soc. B}, vol. 57, no. 1, pp. 289--300, 1995, doi: \url{10.1111/j.2517-6161.1995.tb02031.x}.
+\bibitem{pedregosa2011} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011, \url{jmlr.org/papers/v12/pedregosa11a.html}.
+\bibitem{zou2005} H. Zou and T. Hastie, ``Regularization and variable selection via the elastic net,'' \textit{J. Roy. Stat. Soc. B}, vol. 67, no. 2, pp. 301--320, 2005, doi: \url{10.1111/j.1467-9868.2005.00503.x}.
+\bibitem{cortes1995} C. Cortes and V. Vapnik, ``Support-vector networks,'' \textit{Mach. Learn.}, vol. 20, no. 3, pp. 273--297, 1995, doi: \url{10.1007/BF00994018}.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001, doi: \url{10.1023/A:1010933404324}.
+\bibitem{bergstra2012} J. Bergstra and Y. Bengio, ``Random search for hyper-parameter optimization,'' \textit{J. Mach. Learn. Res.}, vol. 13, pp. 281--305, 2012, \url{jmlr.org/papers/v13/bergstra12a.html}.
+\bibitem{nadeau2003} C. Nadeau and Y. Bengio, ``Inference for the generalization error,'' \textit{Mach. Learn.}, vol. 52, no. 3, pp. 239--281, 2003, doi: \url{10.1023/A:1024068626366}.
+\bibitem{demsar2006} J. Demšar, ``Statistical comparisons of classifiers over multiple data sets,'' \textit{J. Mach. Learn. Res.}, vol. 7, pp. 1--30, 2006, \url{jmlr.org/papers/v7/demsar06a.html}.
+\end{thebibliography}
+
+\end{document}
