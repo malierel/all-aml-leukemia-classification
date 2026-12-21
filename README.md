@@ -1,5 +1,7 @@
 # ALL / AML Lösemi Alt Tip Sınıflandırması
 
+[![tests](https://github.com/malierel/all-aml-leukemia-classification/actions/workflows/tests.yml/badge.svg)](https://github.com/malierel/all-aml-leukemia-classification/actions/workflows/tests.yml)
+
 Makine Öğrenmesi ve Anomali Tespiti dersi dönem projesi. Gen ifadesi mikrodizi verisinden iki lösemi alt tipini, ALL ve AML'yi ayırmaya çalışıyorum. Ana veri seti Golub ve ark. (1999). Dış doğrulama için MILE'ı (GEO GSE13159), üçüncü veri seti olarak da farklı bir teknolojiyle (iki kanallı cDNA) ölçülmüş GSE7186'yı (Andersson ve ark., 2007) kullandım.
 
 Ara rapor (`reports/ara_rapor.tex`, EDA) teslim edildi. Final aşamasında sızıntısız pipeline'ı, nested CV'yi, üç ana yöntemi (Elastic-Net LR, SVM, Rastgele Orman), iki bonus modeli (MLP, TabPFN v2) ve üç veri setindeki deneyleri ekledim.
@@ -144,9 +146,27 @@ EDA adımları:
 - Rapordaki bütün şekiller ve sayılar bu depodaki kodun çıktısı; `reports/eda_sonuclari.md` ve `reports/model_sonuclari.md` her sayının nereden geldiğini gösteriyor.
 - Golub'un 34 hastalık bağımsız test setini EDA'da gen seçimi için kullanmadım; modellemede de yalnızca model seçimi bittikten sonra bir kez kullandım.
 
+## Testler
+
+`tests/test_leakage.py` pipeline'ın sızıntısız olduğunu otomatik olarak kontrol ediyor. Ham veri depoda olmadığı için testler Golub'a benzeyen sentetik veriyle çalışıyor ve birkaç saniye sürüyor:
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
+
+Kontrol edilenler:
+- Rastgele etiketlerde doğru pipeline AUC ≈ 0,5 veriyor, genleri bütün hastalara bakarak seçen sızıntılı yol ise yüksek AUC veriyor (testin sızıntıyı yakalayabildiğinin kanıtı).
+- Tahmin sırasında filtre, ölçekleme, seçilen genler ve model katsayıları değişmiyor.
+- Bir test hastasının tahmini öteki test hastalarının değerlerine bağlı değil.
+- Eğitim katında fit edilen model, test satırları değişse de birebir aynı çıkıyor.
+- Kırpma/log, ifade filtresi (%10 eşiği yalnız AML'de açılan geni tutuyor), Welch skoru, AS1 testi ve etiketsiz eşik kalibrasyonu.
+
+Testler her push'ta GitHub Actions'ta da çalışıyor (`.github/workflows/tests.yml`, paketler `requirements-ci.txt`).
+
 ## Klasörler
 
 ```
+tests/     sızıntı ve pipeline testleri (sentetik veri)
 scripts/   veri kontrolü, EDA ve model deneylerini tek komutla çalıştıran betikler
 src/       yükleme, ön işleme, model ve analiz kodu
 figures/   üretilen şekiller (PDF + PNG, TR ve EN)
