@@ -82,6 +82,15 @@ python scripts/make_supplement.py
 ```
 
 Bu betik hiçbir sayı hesaplamıyor; `eda_sonuclari.md` ve `model_sonuclari.md` dosyalarını LaTeX'e çevirip `reports/ek_materyal.tex` ve (pdflatex kuruluysa) `reports/ek_materyal.pdf` dosyalarını üretiyor. Böylece ek materyaldeki sayılar kodun çıktısıyla birebir aynı kalıyor.
+Final raporuna sığmayan şekiller de (gen önemi, hata analizi, MILE ve GSE7186 ROC/kutu grafikleri vb.) aynı PDF'in sonunda "Şekil S1, S2, ..." olarak yer alıyor.
+
+Final raporundaki sonuç tabloları da elle yazılmıyor; doğrudan `results/*.csv` dosyalarından üretiliyor:
+
+```bash
+python scripts/make_report_tables.py
+```
+
+Bu betik `reports/tablolar/` altına Türkçe ve İngilizce `.tex` tabloları yazıyor; `final_rapor_tr.tex` ve `final_rapor_en.tex` bunları `\input` ile çağırıyor.
 
 ## Deney protokolü
 
@@ -111,6 +120,7 @@ Kod dosyaları:
 | B4: GSE7186 yükleme, prob → gen eşlemesi, EDA | `src/load_gse7186.py`, `src/eda_gse7186.py` |
 | Tablolar ve şekiller | `src/model_report.py`, `src/model_plots.py` |
 | Ek materyal (md → LaTeX) | `src/supplement.py`, `scripts/make_supplement.py` |
+| Rapor tabloları (csv → LaTeX) | `src/report_tables.py`, `scripts/make_report_tables.py` |
 
 EDA adımları:
 

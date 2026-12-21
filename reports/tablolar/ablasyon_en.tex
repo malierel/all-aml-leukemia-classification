@@ -1,0 +1,16 @@
+% Otomatik üretildi: scripts/make_report_tables.py. Elle düzenlemeyin.
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Variant & EN-LR & SVM & RF \\
+\midrule
+Full pipeline (main) & 0.955 & 0.961 & 0.945 \\
+\midrule
+No clip+log$_2$ & 0.946 & 0.957 & 0.957 \\
+No expression filter & 0.955 & 0.961 & 0.945 \\
+No scaling & 0.952 & 0.955 & 0.945 \\
+Selector: L1 (embedded) & 0.955 & 0.950 & 0.943 \\
+Selector: PCA & 0.930 & 0.980 & 0.842 \\
+Randomized Search & 0.958 & 0.961 & 0.947 \\
+Inner criterion: AUC only & 0.951 & 0.768 & 0.933 \\
+\bottomrule
+\end{tabular}

@@ -9,6 +9,12 @@
 \usepackage{graphicx}
 \graphicspath{{figures/}{../figures/}} % Şekiller önce figures/ (Overleaf), bulunamazsa ../figures/ (yerel)
 \usepackage{booktabs}
+\usepackage{makecell}
+% Şekil/tablo ile metin arasındaki boşlukları biraz daraltıyoruz (6 sayfa sınırı); yazı tipi ve kenar boşlukları şablondaki gibi
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{url}
@@ -41,18 +47,16 @@ Makine Öğrenmesi ve Anomali Tespiti}}
 
 % ---------------------------------------------------------------------
 \begin{abstract}
-\todo{150--200 kelime. Problem; üç veri seti (Golub 72, MILE 1.292, GSE7186 121); sızıntısız pipeline ve
-5$\times$5 nested CV; 3 ana yöntem + 2 bonus; ana sonuçlar (BalAcc aralıkları, yöntemler arası farkın
-anlamsızlığı); aktarım sonuçları; en önemli beklenmedik bulgu. En son yazılacak.}
+Golub verisinde ALL/AML ayrımı için sıkça \%100'e yakın doğruluk bildirilir, ancak bu sonuçların bir kısmında gen seçimi doğrulama döngüsünün dışında yapılmıştır. Bu çalışmada öğrenen her adımı (filtre, ölçekleme, Welch ile gen seçimi) yalnızca eğitim katında fit eden bir pipeline kurulmuş ve 5$\times$5 tekrarlı iç içe çapraz doğrulamayla (nested CV) üç veri setinde değerlendirilmiştir: Golub (72 hasta), MILE (1.292 hasta, HG-U133 Plus 2.0) ve iki kanallı cDNA ile ölçülmüş GSE7186 (121 çocuk hasta). Elastik ağ lojistik regresyon, SVM ve rastgele orman ile bonus olarak MLP ve TabPFN~v2 aynı dış katlarda karşılaştırılmıştır. Golub'da nested CV dengeli doğruluğu 0,945--0,961, ROC-AUC 0,991--0,995 bulunmuş, yöntemler arasındaki farklar düzeltmeli testlerde anlamlı çıkmamıştır. Dengeli doğruluk MILE'da 0,978--0,986, GSE7186'da 0,946--0,986'dır. Veri setleri kendi içinde z-skora çevrildiğinde Golub'da seçilen modeller MILE'da 0,946--0,962'ye ulaşmış, ham birleştirmede aktarım çökmüştür. Rastgele etiketlerle yapılan kontrolde gen seçimi katların dışına çıkarıldığında AUC 0,418'den 0,911'e yükselmiştir. Bulgular, küçük örneklemde sızıntının yöntem seçiminden çok daha büyük bir etki yarattığını düşündürmektedir.
 \end{abstract}
 
 \begin{IEEEkeywords}
-\todo{4--6 terim: gen ifadesi, lösemi sınıflandırması, iç içe çapraz doğrulama, veri sızıntısı, öznitelik seçimi, TabPFN}
+gen ifadesi, akut lösemi, iç içe çapraz doğrulama, veri sızıntısı, öznitelik seçimi, TabPFN
 \end{IEEEkeywords}
 
 % =====================================================================
 \section{Giriş}  % ~0,5 sayfa
-Akut lösemiler, lenfoid öncül hücrelerden gelişen akut lenfoblastik lösemi (ALL) ve miyeloid öncül hücrelerden gelişen akut miyeloid lösemi (AML) olarak iki ana gruba ayrılır. İki alt tipin kemoterapi rejimleri farklı olduğundan yanlış sınıflandırma hem tedavi başarısını düşürür hem de gereksiz toksisiteye yol açar~\cite{golub1999}. Rutin tanıda morfoloji, immünofenotipleme ve sitogenetik birlikte yorumlanır. Gen ifadesi profili ise aynı ayrımı tek bir moleküler ölçümle yapma imkânı verir~\cite{golub1999,haferlach2010}.
+Akut lösemiler, lenfoid öncül hücrelerden gelişen akut lenfoblastik lösemi (ALL) ve miyeloid öncül hücrelerden gelişen akut miyeloid lösemi (AML) olarak iki ana gruba ayrılır. İki alt tipin tedavisi farklı olduğundan yanlış sınıflandırma hem tedavi başarısını düşürür hem de gereksiz toksisiteye yol açar~\cite{golub1999}. Gen ifadesi profili, morfoloji ve immünofenotiplemeyle yapılan bu ayrımı tek bir moleküler ölçümle yapma imkânı verir~\cite{golub1999,haferlach2010}.
 
 Mikrodizi verisinde öznitelik sayısı örnek sayısını kat kat aşar ($p \gg n$): Golub verisinde 72 hastaya karşılık 7.129 prob vardır~\cite{golub1999}. Bu yüzden öznitelik seçimi kaçınılmazdır~\cite{saeys2007}. Seçim doğrulama döngüsünün dışında yapıldığında ise test hastalarının bilgisi modele sızar ve hata olduğundan düşük görünür~\cite{ambroise2002,varma2006}. Golub verisinde \%100'e yakın doğruluk bildiren son dönem çalışmaların bir kısmında bu risk açıkça görülür (Bölüm~\ref{sec:lit}).
 
@@ -64,60 +68,54 @@ Mikrodizi verisinde öznitelik sayısı örnek sayısını kat kat aşar ($p \gg
   \item \textbf{AS4:} Bulgular, farklı bir teknolojiyle (iki kanallı cDNA) ölçülmüş üçüncü bir veri setinde de geçerli midir?
 \end{itemize}
 
-\textbf{Katkılar:}
-\begin{itemize}[leftmargin=*]
-  \item Öğrenen her adımı eğitim katında tutan bir pipeline ve sızıntısız olduğunun kanıtı: Rastgele etiketlerde doğru pipeline 0,418 ROC-AUC verirken genleri 72 hastanın tümünde seçen yol 0,911 vermiştir. % model §1
-  \item Üç veri setinde (Golub, MILE, GSE7186) aynı 5$\times$5 nested CV protokolü ve Golub'da ayrıca 38/34 sabit bölme. Üç ana yöntem ile iki bonus model (MLP, TabPFN~v2) aynı dış katlarla değerlendirilmiştir.
-  \item Ön işleme adımları, gen sayısı $k$, seçici türü, arama yöntemi, iç seçim ölçütü ve eksik değer doldurma için ablasyonlar.
-  \item Hasta ve alt sınıf düzeyinde hata analizi ile Golub'un ağırlıklı oylama yöntemini de içeren taban çizgileri.
-\end{itemize}
+\textbf{Katkılar:} Sızıntısız bir pipeline ve kanıtı (rastgele etiketlerde doğru pipeline 0,418, genleri 72 hastanın tümünde seçen yol 0,911 ROC-AUC verir); üç veri setinde aynı 5$\times$5 nested CV protokolüyle değerlendirilen üç ana yöntem ve iki bonus model (MLP, TabPFN~v2); altı ablasyon, hasta ve alt sınıf düzeyinde hata analizi ve Golub'un ağırlıklı oylamasını içeren taban çizgileri. % model §1
 
 % =====================================================================
 \section{İlgili Çalışmalar}\label{sec:lit}  % ~0,75 sayfa
-Golub ve ark.~\cite{golub1999} sinyal-gürültü oranıyla seçilen 50 gen ve ağırlıklı oylamayla ALL/AML ayrımını yapmış, etiketsiz kümelemenin de iki sınıfı ayırdığını göstermiştir. Ardından destek vektör makineleri (SVM)~\cite{furey2000} ve SVM-RFE ile gömülü gen seçimi~\cite{guyon2002} öne çıkmıştır. Dudoit ve ark.~\cite{dudoit2002} DLDA ve k-NN gibi basit yöntemlerin geri kalmadığını, Díaz-Uriarte ve Alvarez de Andrés~\cite{diaz2006} rastgele ormanların (RF) rekabetçi olduğunu bulmuştur. Öznitelik seçimi yöntemleri filtre, sarmalayıcı ve gömülü olmak üzere üç grupta toplanır~\cite{saeys2007}.
+Golub ve ark.~\cite{golub1999} sinyal-gürültü oranıyla seçilen 50 gen ve ağırlıklı oylamayla ALL/AML ayrımını yapmış, etiketsiz kümelemenin de iki sınıfı ayırdığını göstermiştir. Ardından SVM~\cite{furey2000} ve SVM-RFE ile gömülü gen seçimi~\cite{guyon2002} öne çıkmıştır. Dudoit ve ark.~\cite{dudoit2002} DLDA ve k-NN gibi basit yöntemlerin geri kalmadığını, Díaz-Uriarte ve Alvarez de Andrés~\cite{diaz2006} rastgele ormanların (RO) rekabetçi olduğunu bulmuştur. Seçim yöntemleri filtre, sarmalayıcı ve gömülü olarak gruplanır~\cite{saeys2007}.
 
-Doğrulama tarafında iki çalışma bu projenin çıkış noktasıdır. Ambroise ve McLachlan~\cite{ambroise2002}, genleri tüm veride seçip ardından çapraz doğrulama yapmanın hatayı olduğundan düşük gösterdiğini Golub verisinde göstermiş; seçimi dış döngüye taşıyınca hatayı yaklaşık \%5 bulmuştur. Varma ve Simon~\cite{varma2006} hiperparametre seçimi aynı CV içinde yapıldığında yanlılığın sürdüğünü, nested CV'nin ise gerçek hatayı neredeyse yansız tahmin ettiğini göstermiştir. Kapoor ve Narayanan~\cite{kapoor2023} sızıntının bugün de 17 bilim alanında yaygın olduğunu raporlamıştır.
+Ambroise ve McLachlan~\cite{ambroise2002}, genleri tüm veride seçip sonra çapraz doğrulama yapmanın hatayı düşük gösterdiğini Golub verisinde göstermiştir. Varma ve Simon~\cite{varma2006} ayar da aynı CV içinde yapılınca yanlılığın sürdüğünü, nested CV'nin ise neredeyse yansız olduğunu göstermiş; Kapoor ve Narayanan~\cite{kapoor2023} sızıntının 17 bilim alanında yaygın olduğunu raporlamıştır.
 
-Son beş yılda metasezgisel ve hibrit öznitelik seçimi yöntemleri öne çıkmıştır~\cite{almazrua2022,elemam2022,osama2023,yaqoob2024}. Ilyas ve ark.~\cite{ilyas2023} GSE9476 lösemi verisinde 25 genle \%98,44 doğruluk bildirmiş, derin öğrenme modelleri de önerilmiştir~\cite{mallick2023,alharbi2023}. Ne var ki tablo verisinde ağaç tabanlı modeller derin modelleri çoğu zaman geride bırakır~\cite{grinsztajn2022}. Transformer tabanlı TabPFN~\cite{hollmann2025} küçük örneklemde güçlüdür, ancak yaklaşık 500 öznitelik sınırı yüzünden gen ifadesinde önce öznitelik seçimi gerektirir~\cite{zhou2025}. GenePT~\cite{chen2024} gen açıklamalarının LLM gömmelerinden bir temsil üretir. MILE çalışması~\cite{kohlmann2008,haferlach2010} gen ifadesi profilinin çok merkezli, standart bir tanı aracı olabileceğini göstermiş; Armstrong ve ark.~\cite{armstrong2002} MLL translokasyonlu lösemilerin ayrı bir ifade profili taşıdığını bulmuştur.
+Son beş yılda metasezgisel ve hibrit öznitelik seçimi yöntemleri öne çıkmıştır~\cite{almazrua2022,elemam2022,osama2023,yaqoob2024}. Ilyas ve ark.~\cite{ilyas2023} GSE9476 lösemi verisinde 25 genle \%98,44 doğruluk bildirmiş, derin öğrenme modelleri de önerilmiştir~\cite{mallick2023,alharbi2023}. Ne var ki tablo verisinde ağaç tabanlı modeller derin modelleri çoğu zaman geride bırakır~\cite{grinsztajn2022}. Transformer tabanlı TabPFN~\cite{hollmann2025} küçük örneklemde güçlüdür, ancak yaklaşık 500 öznitelik sınırı yüzünden gen ifadesinde önce öznitelik seçimi gerektirir~\cite{zhou2025}. GenePT~\cite{chen2024} genleri LLM gömmeleriyle temsil eder. MILE çalışması~\cite{kohlmann2008,haferlach2010} gen ifadesinin çok merkezli bir tanı aracı olabileceğini, Armstrong ve ark.~\cite{armstrong2002} MLL translokasyonlu lösemilerin ayrı bir profil taşıdığını göstermiştir.
 
 \begin{table*}[t]
 \caption{Golub verisini kullanan çalışmaların özeti ve bu çalışma (tüm çalışmalarda veri: Golub, 72 hasta)}
 \label{tab:lit}
 \centering
 \scriptsize
-\begin{tabularx}{\textwidth}{@{}l L l L l L L@{}}
+\begin{tabularx}{\textwidth}{@{}l L l l L L@{}}
 \toprule
-Yazar/Yıl & Ön işleme / öznitelik seçimi & Yöntem & Doğrulama & Seçim CV içinde mi? & En iyi sonuç & Not \\
+Yazar/Yıl & Ön işleme / öznitelik seçimi & Yöntem & Doğrulama & En iyi sonuç & Not (seçim CV içinde mi?) \\
 \midrule
-Golub 1999~\cite{golub1999} & SNR, 50 gen & Ağırlıklı oylama & LOOCV + 38/34 test & İçinde & 34 testin 29'unda kesin tahmin, tamamı doğru & 5 örnek belirsiz \\
-Guyon 2002~\cite{guyon2002} & Standardizasyon; SVM-RFE, 2--16 gen & Doğrusal SVM & LOOCV + test & Dışında & 8--16 genle test hatası 0 & Seçim yanlılığı riski \\
-Ambroise 2002~\cite{ambroise2002} & SVM-RFE, SFS & SVM, FLD & Dış 10-kat CV, .632+ & İçinde & $\sim$\%5 hata & Yanlılık düzeltmesi \\
-Dudoit 2002~\cite{dudoit2002} & Kırpma 100--16.000, log$_{10}$; BW, 40 gen & DLDA, k-NN, CART vb. & 2:1 bölme $\times$200 & İçinde & Medyan 1 test hatası & Basit yöntemler yeterli \\
-Díaz-Uriarte 2006~\cite{diaz2006} & Filtre yok; RF önem skoru, 2 gen & RF & .632+ bootstrap & İçinde & .632+ hata 0,075 & Gen listesi kararsız \\
-Elemam 2022~\cite{elemam2022} & $\chi^2$, F, MI + SFS, 5 gen & SVM, KNN, DT, RF & 10-kat CV & Kısmen dışında & \%100 & Yalnızca doğruluk \\
-Mallick 2023~\cite{mallick2023} & Seçim yok & 5 katmanlı DNN & 80/20 sabit bölme & Uygulanamaz & \%98,2--100 & $\sim$15 test örneği \\
-Yaqoob 2024~\cite{yaqoob2024} & RDO, 4--14 gen & XGBoost & 3-kat CV, LOOCV & Dışında & \%99,87--100 & Örnek sayısında iç tutarsızlık \\
+Golub 1999~\cite{golub1999} & SNR, 50 gen & Ağırlıklı oylama & LOOCV + 38/34 test & 29/34 kesin tahmin, tamamı doğru & İçinde; 5 örnek belirsiz \\
+Guyon 2002~\cite{guyon2002} & SVM-RFE, 2--16 gen & Doğrusal SVM & LOOCV + test & 8--16 genle test hatası 0 & Dışında; seçim yanlılığı riski \\
+Ambroise 2002~\cite{ambroise2002} & SVM-RFE, SFS & SVM, FLD & 10-kat CV, .632+ & $\sim$\%5 hata & İçinde; yanlılık düzeltmesi \\
+Dudoit 2002~\cite{dudoit2002} & Kırpma, log$_{10}$; BW, 40 gen & DLDA, k-NN, CART & 2:1 bölme $\times$200 & Medyan 1 test hatası & İçinde; basit yöntemler yeterli \\
+Díaz-Uriarte 2006~\cite{diaz2006} & RO önem skoru, 2 gen & RO & .632+ bootstrap & .632+ hata 0,075 & İçinde; gen listesi kararsız \\
+Elemam 2022~\cite{elemam2022} & $\chi^2$, F, MI + SFS, 5 gen & SVM, KNN, KA, RO & 10-kat CV & \%100 & Kısmen dışında; yalnız doğruluk \\
+Mallick 2023~\cite{mallick2023} & Seçim yok & 5 katmanlı DNN & 80/20 bölme & \%98,2--100 & Uygulanamaz; $\sim$15 test örneği \\
+Yaqoob 2024~\cite{yaqoob2024} & RDO, 4--14 gen & XGBoost & 3-kat CV, LOOCV & \%99,87--100 & Dışında; örnek sayısı tutarsız \\
 \midrule
-\textbf{Bu çalışma} & Kırpma 20--16.000, log$_2$, ifade filtresi, z-skor; Welch, $k$ iç döngüde & EN-LR, SVM, RF (+ MLP, TabPFN) & 38/34 + 5$\times$5 nested CV, 5 seed & İçinde & Nested BalAcc 0,945--0,961, AUC 0,991--0,995 & MILE ve GSE7186'da aynı protokol \\
+\textbf{Bu çalışma} & Kırpma, log$_2$, filtre, z-skor; Welch, $k$ iç döngüde & EN-LR, SVM, RO, MLP, TabPFN & 38/34 + 5$\times$5 nested CV & Nested BalAcc 0,945--0,961, AUC 0,991--0,995 & İçinde; MILE ve GSE7186'da aynı protokol \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 % "Bu çalışma" sayıları: model §4 (Golub nested CV, üç ana yöntem)
 
-Tablo~\ref{tab:lit}'deki çalışmaların çoğu Golub verisinde \%95--100 doğruluk bildirir. Öznitelik seçimini ve hiperparametre ayarını birlikte nested CV'ye alan bir çalışma yoktur; en az üçünde seçim kısmen ya da tamamen CV dışında yapılmıştır. Sınıflar dengesiz olduğu halde çoğu yalnızca doğruluk raporlar. Seçim yanlılığını düzelten çalışmalarda~\cite{ambroise2002,diaz2006} hata \%5--7,5 düzeyine çıkar. Bulgularını farklı platformda üretilmiş bağımsız bir veri setinde sınayan bir çalışma da yoktur; Golub'un test seti bile aynı yongadan gelir. Bu çalışma bu boşlukları sızıntısız nested CV, dengeli metrikler ve iki ayrı dış veri setiyle kapatmayı hedefler.
+Tablo~\ref{tab:lit}'deki çalışmaların çoğu Golub verisinde \%95--100 doğruluk bildirir. Öznitelik seçimini ve hiperparametre ayarını birlikte nested CV'ye alan bir çalışma yoktur; en az üçünde seçim kısmen ya da tamamen CV dışında yapılmıştır. Sınıflar dengesiz olduğu hâlde çoğu yalnızca doğruluk raporlar; seçim yanlılığını düzelten çalışmalarda~\cite{ambroise2002,diaz2006} hata \%5--7,5'e çıkar. Bulgularını farklı platformdan bağımsız bir veri setinde sınayan çalışma da yoktur. Bu çalışma bu boşlukları nested CV, dengeli metrikler ve iki dış veri setiyle kapatmayı hedefler.
 
 % =====================================================================
 \section{Veri Setleri}\label{sec:veri}  % ~0,75 sayfa
-\textbf{Golub verisi}~\cite{golub1999} Kaggle'da CC0 lisansıyla yayımlanan sürümden alınmıştır. Kemik iliği ve periferik kan örneklerinden oluşan 72 hasta Hu6800 yongasıyla (7.129 prob, 58'i AFFX kontrol probu) ölçülmüştür. Orijinal bölünme 38 eğitim (27 ALL, 11 AML) ve 34 bağımsız test (20 ALL, 14 AML) hastasıdır. Değerler ham MAS sinyalidir: Eğitim setindeki değerlerin \%28,49'u negatiftir ve negatif değerlerin \%99,28'i ``Absent'' çağrısı taşır. Bu nedenle Dudoit ve ark.~\cite{dudoit2002} yaklaşımına benzer biçimde değerler 20--16.000 aralığına kırpılıp log$_2$ dönüşümü uygulanmıştır. Hasta sütunları dosyada numara sırasında değildir; etiketler sütun sırasıyla eşlenseydi test setinde 14 hasta yanlış etiketlenecekti, bu yüzden eşleme hasta numarasıyla yapılmıştır. Eğitim setinde 602 gen Benjamini--Hochberg~\cite{benjamini1995} FDR $<0{,}05$ düzeyinde anlamlıdır. Eğitim ve test arasında küçük bir ölçek farkı vardır (yalnız ALL hastalarında hasta ortalaması 7,020 ve 6,895, Mann--Whitney $p=0{,}072$); hasta medyanına göre ortalandığında iki set arasında anlamlı fark gösteren gen sayısı 2'ye iner.
+\textbf{Golub verisi}~\cite{golub1999} (Kaggle, CC0), kemik iliği ve periferik kandan alınmış 72 hastanın Hu6800 yongasıyla (7.129 prob, 58'i AFFX kontrol probu) ölçümüdür; 38 eğitim (27 ALL, 11 AML) ve 34 test (20 ALL, 14 AML) hastasına bölünmüştür. Değerler ham MAS sinyalidir: Eğitim setindeki değerlerin \%28,49'u negatiftir ve negatif değerlerin \%99,28'i ``Absent'' çağrısı taşır. Bu nedenle değerler Dudoit ve ark.~\cite{dudoit2002} gibi 20--16.000 aralığına kırpılıp log$_2$'ye çevrilmiştir. Hasta sütunları numara sırasında olmadığından (sıraya göre eşleme 14 test hastasını yanlış etiketlerdi) etiketler hasta numarasıyla eşlenmiştir. Eğitim setinde 602 gen Benjamini--Hochberg~\cite{benjamini1995} FDR $<0{,}05$ düzeyinde anlamlıdır. Eğitim ve test arasındaki küçük ölçek farkı (ALL hasta ortalaması 7,020 ve 6,895, $p=0{,}072$) hasta medyanıyla ortalandığında büyük ölçüde kaybolur: Setler arasında anlamlı fark gösteren gen sayısı 2'ye iner.
 % EDA §1, §2, §5, §6
 
-\textbf{MILE verisi}~\cite{haferlach2010}, üç kıtada 11 merkezde yürütülen çalışmanın Aşama~I bölümüdür (GEO GSE13159, HG-U133 Plus 2.0). 2.096 hastadan sekiz ALL alt sınıfı (750 hasta) ile altı AML alt sınıfı (542 hasta) seçilmiş, diğer tanılar dışarıda bırakılmıştır. Örneklerin 1.211'i kemik iliği, 81'i periferik kandır. Değerler quantile normalize edilmiş, 0--1 aralığına ölçeklenmiş ve log benzeri sıkıştırılmıştır; bu yüzden kırpma ve log uygulanmamıştır.
+\textbf{MILE verisi}~\cite{haferlach2010}, 11 merkezli çalışmanın Aşama~I bölümüdür (GSE13159, HG-U133 Plus 2.0). 2.096 hastadan sekiz ALL (750 hasta) ve altı AML alt sınıfı (542 hasta) seçilmiştir. Örneklerin 1.211'i kemik iliği, 81'i periferik kandır. Değerler quantile normalize edilmiş ve 0--1 aralığına sıkıştırılmış olduğundan kırpma ve log uygulanmamıştır.
 % EDA §7
 
-\textbf{GSE7186}~\cite{andersson2007}, 121 çocuk akut lösemisinin iki kanallı 27K cDNA yongasıyla (GPL4861) ölçülmüş profilidir. Değerler evrensel bir referans RNA'ya göre log oranıdır; gönderenlerce lowess ile normalize edilmiş ve gen bazında merkezlenmiştir. Altı sağlıklı kemik iliği örneği atıldıktan sonra 98 ALL (87 B soy, 11 T-ALL) ve 23 AML kalmıştır. Değerlerin \%7,19'u eksiktir ve eksiklik oranı ALL ile AML arasında farklı değildir (Mann--Whitney $p=0{,}43$). Bu set, farklı bir teknoloji ve ölçüm birimi getirdiği için AS4'ü sınamak amacıyla seçilmiştir.
+\textbf{GSE7186}~\cite{andersson2007}, 121 çocuk akut lösemisinin iki kanallı 27K cDNA yongasıyla ölçümüdür. Değerler evrensel referans RNA'ya göre lowess normalize, gen bazında merkezlenmiş log oranlarıdır. Altı sağlıklı kemik iliği örneği atıldıktan sonra 98 ALL (87 B soy, 11 T-ALL) ve 23 AML kalmıştır. Değerlerin \%7,19'u eksiktir; eksiklik ALL ile AML arasında farklı değildir ($p=0{,}43$). Farklı teknoloji ve ölçüm birimi getirdiği için AS4'ü sınamak amacıyla seçilmiştir.
 % EDA §10
 
-\textbf{Uyumlaştırma.} Prob kimlikleri her platformun anotasyonuyla gen sembollerine eşlenmiş, sembolsüz ve birden çok gene eşlenen problar atılmıştır. Aynı gene düşen problardan Golub ve MILE'da ortalama ifadesi en yüksek olan seçilmiş (Golub'da ortalama yalnız eğitim setinden hesaplanmıştır), GSE7186'da ise problar ortalanmıştır (gen düzeyinde eksik oranı \%4,36). Golub ile MILE'ın 4.975, üç veri setinin 3.356 ortak geni vardır. Golub ve GSE7186 içindeki deneyler kendi öznitelikleriyle (Golub'da AFFX dışı 7.071 prob, GSE7186'da 9.677 gen), MILE ve aktarım deneyleri ortak genlerle yapılmıştır. Ham değerlerle birleştirildiğinde PCA'nın ilk bileşeni varyansın \%97,19'unu açıklar ve yalnızca veri setlerini ayırır. Her veri seti kendi içinde z-skora çevrildiğinde ise sınıf ayrımı görünür hale gelir (sınıf siluet skoru 0,35). Golub eğitim setinde anlamlı genlerin \%86,04'ünde AML--ALL farkının yönü MILE'da, \%80,55'inde GSE7186'da da aynıdır.
+\textbf{Uyumlaştırma.} Problar platform anotasyonlarıyla gen sembollerine eşlenmiş, sembolsüz ve çok genli problar atılmıştır. Aynı gene düşen problardan Golub ve MILE'da ortalama ifadesi en yüksek olan (Golub'da ortalama yalnız eğitim setinden), GSE7186'da probların ortalaması alınmıştır (gen düzeyinde eksik \%4,36). Golub ve GSE7186 içindeki deneyler kendi öznitelikleriyle (Golub'da AFFX dışı 7.071 prob, GSE7186'da 9.677 gen), MILE ve aktarım deneyleri ortak genlerle yapılmıştır. Ham birleştirmede PCA'nın ilk bileşeni varyansın \%97,19'unu açıklar ve yalnız veri setlerini ayırır; veri seti içi z-skordan sonra sınıf ayrımı görünür (sınıf siluet skoru 0,35). Golub eğitim setinde anlamlı genlerin \%86,04'ünde AML--ALL farkının yönü MILE'da, \%80,55'inde GSE7186'da da aynıdır.
 % EDA §8, §10
 
 \begin{table}[htbp]
@@ -146,18 +144,18 @@ Ortak gen & \multicolumn{3}{l}{Golub--MILE 4.975; üç veri seti 3.356} \\
 % =====================================================================
 \section{Yöntem}\label{sec:yontem}  % ~1 sayfa
 \subsection{Sızıntısız Pipeline}
-Veriden bir şey öğrenen her adım tek bir scikit-learn~\cite{pedregosa2011} \texttt{Pipeline} nesnesinde toplanmış ve yalnızca eğitim katında fit edilmiştir (Şekil~\ref{fig:pipeline}). Golub'da değerler önce kırpılıp log$_2$'ye çevrilir; bu adım veriden bir şey öğrenmez. Ardından eğitim katındaki hastaların en az \%10'unda taban değerin üstüne çıkmayan genler atılır. Eşik bilinçli olarak düşük tutulmuştur: AML eğitim setinin yaklaşık \%29'u olduğundan yalnız AML'de ifade edilen bir gen yüksek bir eşikte yanlışlıkla elenebilirdi. MILE ve GSE7186'da yalnızca sabit genler atılır. GSE7186'da ilk adım, eksik değerlerin eğitim katı medyanıyla doldurulmasıdır. Medyan sonuçlar görülmeden önce seçilmiş, ortalama ve KNN yalnızca ablasyonda denenmiştir. Sonra genler z-skora çevrilir ve Welch t istatistiğinin mutlak değerine göre en iyi $k$ gen seçilir. Sınıf dengesizliği için bütün sınıflandırıcılarda sınıf ağırlıkları dengelenmiştir.
+Veriden bir şey öğrenen her adım tek bir scikit-learn~\cite{pedregosa2011} \texttt{Pipeline} nesnesinde toplanmış ve yalnızca eğitim katında fit edilmiştir (Şekil~\ref{fig:pipeline}). Golub'da kırpma ve log$_2$'den sonra eğitim katındaki hastaların en az \%10'unda taban değeri aşmayan genler atılır. Eşik bilinçli olarak düşüktür: AML eğitim setinin yaklaşık \%29'u olduğundan yalnız AML'de ifade edilen genler yüksek bir eşikte elenebilirdi. MILE ve GSE7186'da yalnız sabit genler atılır; GSE7186'da eksikler önce eğitim katı medyanıyla doldurulur (medyan sonuçlardan önce seçilmiştir). Sonra genler z-skora çevrilir ve Welch t istatistiğinin mutlak değerine göre en iyi $k$ gen seçilir. Sınıf dengesizliği için bütün sınıflandırıcılarda sınıf ağırlıkları dengelenmiştir.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{fig01_pipeline.pdf}
+\includegraphics[width=0.8\columnwidth]{fig01_pipeline.pdf}
 \caption{Sızıntısız pipeline ve iç içe çapraz doğrulama. Kesikli çerçevedeki adımlar yalnızca eğitim
 katında öğrenilir; test katı hiçbir öğrenme adımına girmez.}
 \label{fig:pipeline}
 \end{figure}
 
 \subsection{Yöntemler ve Hiperparametre Arama}
-Üç ana yöntem kullanılmıştır: elastik ağ cezalı lojistik regresyon (EN-LR)~\cite{zou2005}, doğrusal ve RBF çekirdekli SVM~\cite{cortes1995} ve 300 ağaçlı RF~\cite{breiman2001}. İlk ikisi ölçeklemeye duyarlıdır; RF ise monoton dönüşümlerden etkilenmez. Arama uzayları Tablo~\ref{tab:arama}'da verilmiştir ve $k$ her yöntemde hiperparametrelerle birlikte aranır. İç döngüde 5 katlı tabakalı CV üzerinde Grid Search yapılır; aynı bütçeyle Randomized Search~\cite{bergstra2012} ablasyonda karşılaştırılmıştır. En iyi ayar önce dengeli doğruluğa (BalAcc), eşitlikte ROC-AUC'ye göre seçilir. İlk denemede yalnızca AUC kullanılmıştı. İç katlarda AUC birçok ayarda 1'e dayandığı için SVM en sade ayara düşmüş ve hastaların çoğuna ALL demiştir. Kural bu yüzden değiştirilmiş, iki kural ablasyonla karşılaştırılmıştır (Bölüm~\ref{sec:sonuc}).
+Üç ana yöntem kullanılmıştır: elastik ağ cezalı lojistik regresyon (EN-LR)~\cite{zou2005}, doğrusal ve RBF çekirdekli SVM~\cite{cortes1995} ve 300 ağaçlı rastgele orman (RO)~\cite{breiman2001}. Arama uzayları Tablo~\ref{tab:arama}'dadır; $k$ her yöntemde hiperparametrelerle birlikte aranır. İç döngüde 5 katlı tabakalı CV üzerinde Grid Search yapılır; aynı bütçeli Randomized Search~\cite{bergstra2012} ablasyonda denenmiştir. En iyi ayar önce dengeli doğruluğa (BalAcc), eşitlikte ROC-AUC'ye göre seçilir. İlk denemede yalnız AUC kullanılmış, iç katlarda AUC birçok ayarda 1'e dayandığından SVM hastaların çoğuna ALL demiştir; kural bu yüzden değiştirilmiş ve iki kural ablasyonla karşılaştırılmıştır.
 
 \begin{table}[htbp]
 \caption{Arama uzayları ve Golub nested CV'de en sık seçilen ayar (25 dış kat)}
@@ -171,7 +169,7 @@ Yöntem & Aranan değerler (tümünde $k \in \{10, 50, 200\}$) & En sık seçile
 \midrule
 EN-LR & $C$: $10^{-2}$--$10^{2}$, 5 değer, log; l1\_ratio: 0,1 / 0,5 / 0,9 & $C=0{,}01$, l1\_ratio $=0{,}1$; $k=10$ (7) ve $k=50$ (7) \\
 SVM & Doğrusal: $C$: $10^{-3}$--$10$, 5 değer, log; RBF: $C$: 0,1--100, 4 değer; $\gamma$: $10^{-3}$--$10^{-1}$, 3 değer, log & Doğrusal, $C=0{,}001$, $k=200$ (11) \\
-RF & max\_features: $\sqrt{p}$ / 0,3; min\_samples\_leaf: 1 / 3 & $\sqrt{p}$, yaprak 1; $k=50$ (8) ve $k=10$ (8) \\
+RO & max\_features: $\sqrt{p}$ / 0,3; min\_samples\_leaf: 1 / 3 & $\sqrt{p}$, yaprak 1; $k=50$ (8) ve $k=10$ (8) \\
 MLP & Gizli birim: 32 / 128; dropout: 0,2 / 0,5; weight decay: $10^{-4}$ / $10^{-2}$ & dropout 0,2, wd $10^{-4}$, $k=10$; 32 birim (7), 128 birim (7) \\
 TabPFN & Yalnız $k$ & $k=200$ (13) \\
 \bottomrule
@@ -179,108 +177,105 @@ TabPFN & Yalnız $k$ & $k=200$ (13) \\
 \end{table}
 % model §2, §4 ve §16b "en sık seçilen ayarlar"
 
-\subsection{Bonus Modeller}
-B1 için iki gizli katmanlı, dropout ve AdamW weight decay'li bir MLP kullanılmıştır. Eğitim katının \%20'si erken durdurmaya ayrılır (sabır 30 epoch, en çok 1000 epoch); gizli birim sayısı, dropout ve weight decay iç döngüde aranır. Epoch sınırı başlangıçta 300'dü. Kayıp eğrilerinde Golub'da en iyi epoch'un bu sınıra dayandığı görülünce sınır 1000'e çıkarılmış ve iki sınır ablasyonla karşılaştırılmıştır. B2 için önceden eğitilmiş tablo transformer'ı TabPFN~v2~\cite{hollmann2025} kullanılmıştır. Yaklaşık 500 öznitelik sınırı nedeniyle önce Welch ile en çok 200 gen seçilir ve yalnızca $k$ aranır. İki model de ana yöntemlerle aynı dış katlarda değerlendirilmiştir.
+\textbf{Bonus modeller.} B1 iki gizli katmanlı, dropout ve AdamW weight decay'li bir MLP'dir; eğitim katının \%20'si erken durdurmaya ayrılır (sabır 30, en çok 1000 epoch). Sınır başta 300'dü; Golub'da en iyi epoch'un bu sınıra dayandığı görülünce 1000'e çıkarılmış ve iki sınır ablasyonla karşılaştırılmıştır. B2, önceden eğitilmiş tablo transformer'ı TabPFN~v2'dir~\cite{hollmann2025}; yaklaşık 500 öznitelik sınırı nedeniyle Welch ile en çok 200 gen seçilir ve yalnız $k$ aranır.
 
 \subsection{Doğrulama, Metrikler ve İstatistik}
-\textbf{(a) Sabit bölme:} Golub'un 38/34 bölmesinde model seçimi 38 eğitim hastasında iç CV ile yapılır; 34 test hastası yalnızca bir kez, seçim bittikten sonra kullanılır. Bölme sabit olduğu için 5 seed yalnızca modellerin kendi rastgeleliğini değiştirir. \textbf{(b) Nested CV:} 72 hastanın tamamında dış döngü 5 katlı tabakalı CV'dir ve 5 seed (42--46) ile tekrarlanır (25 dış kat). Bütün yöntemler aynı katları kullanır; MILE ve GSE7186'da da aynı protokol uygulanmıştır. \textbf{Aktarım:} Model kaynak veri setinde seçilip hedef veri setinin tamamında bir kez ölçülür. Platform farkını gidermek için her veri seti etiket kullanılmadan kendi içinde gen bazında z-skora çevrilir.
+\textbf{(a) Sabit bölme:} Model seçimi 38 eğitim hastasında iç CV ile yapılır, 34 test hastası seçimden sonra kullanılır; 5 seed yalnız modellerin rastgeleliğini değiştirir. \textbf{(b) Nested CV:} 72 hastada 5 katlı tabakalı dış CV, 5 seed (42--46) ile tekrarlanır (25 dış kat); bütün yöntemler ve MILE ile GSE7186 aynı protokolü kullanır. \textbf{Aktarım:} Model kaynakta seçilip hedefin tamamında bir kez ölçülür; her veri seti etiketsiz olarak kendi içinde gen bazında z-skora çevrilir.
 
-Accuracy, BalAcc, Precision, Recall, Specificity, F1 ve ROC-AUC (pozitif sınıf AML) ortalama $\pm$ std olarak raporlanmıştır. Dış katların eğitim kümeleri büyük ölçüde örtüştüğü için sıradan t aralığı fazla dar kalır; \%95 güven aralıkları ve ikili karşılaştırmalar bu yüzden Nadeau--Bengio düzeltmeli t ile hesaplanmıştır~\cite{nadeau2003}. Ayrıca Friedman ve Wilcoxon işaretli sıra testleri~\cite{demsar2006} uygulanmış, çoklu karşılaştırmalar Holm yöntemiyle düzeltilmiştir. 38/34 bölmede modeller kesin McNemar testiyle karşılaştırılmıştır. Deneyler Python 3.12, scikit-learn 1.5.1, PyTorch 2.5.1 ve TabPFN 2.0.9 ile çalıştırılmış, TabPFN için bir RTX 2070 SUPER GPU kullanılmıştır.
+Accuracy, BalAcc, Precision, Recall, Specificity, F1 ve ROC-AUC (pozitif sınıf AML) ortalama $\pm$ std olarak raporlanmıştır. Dış katların eğitim kümeleri örtüştüğünden \%95 Gİ'ler ve ikili karşılaştırmalar Nadeau--Bengio düzeltmeli t ile hesaplanmıştır~\cite{nadeau2003}; ayrıca Friedman ve Wilcoxon testleri~\cite{demsar2006} ve Holm düzeltmesi kullanılmıştır. 38/34 bölmede kesin McNemar testi uygulanmıştır. Deneyler Python 3.12, scikit-learn 1.5.1, PyTorch 2.5.1 ve TabPFN 2.0.9 ile çalıştırılmış, TabPFN için bir RTX 2070 SUPER GPU kullanılmıştır.
 
 % =====================================================================
 \section{Sonuçlar}\label{sec:sonuc}  % ~1,75 sayfa
 \subsection{Golub: Sabit Bölme ve Nested CV}
-\todo{Tablo~\ref{tab:golub}: 3 ana + 2 bonus + taban çizgileri; 38/34 ile nested farkı; istatistiksel
-test sonuçları (fark anlamsız). Kaynak: model §3, §4, §6, §16, §18.}
+Tablo~\ref{tab:golub}'deki sayılar doğrudan deney çıktılarından üretilmiştir. Nested CV'de beş yöntemin dengeli doğruluğu 0,945--0,961, ROC-AUC değeri 0,991--0,995 aralığındadır (Şekil~\ref{fig:kutu}, Şekil~\ref{fig:roc}). Farkların hiçbiri anlamlı değildir: Friedman testi BalAcc için $p=0{,}433$, AUC için $p=0{,}507$ verir; düzeltmeli t ile yapılan bütün ikili karşılaştırmalarda Holm düzeltmeli $p=1{,}000$'dir. MLP ve TabPFN de ana yöntemlerden ayrışmaz ($p=1{,}000$). Taban çizgilerinden Golub ve ark.'nın ağırlıklı oylaması (Golub-WV) aynı pipeline'da 0,956 ile ana yöntemlerle aynı düzeydedir; karar ağacı (0,866) geride kalır, ancak fark anlamlı değildir (Holm $p \geq 0{,}217$).
+
+38/34 bölmesinde sıralama değişir: EN-LR 0,964, SVM 0,944, RO 0,886 dengeli doğruluk alır. RO'nun özgüllüğü 1,000 olsa da AML duyarlılığı 0,771'e düşer, yani 14 AML hastasının ortalama 3'ünü kaçırır. Kesin McNemar testinde 34 hastalık bu farkların hiçbiri anlamlı değildir ($p \geq 0{,}75$). Bölme sabit olduğundan asıl belirsizlik seed'ler arası std'de değil, bootstrap Gİ'lerinde görülür (ör. SVM BalAcc [0,85--1,00]). AS3 açısından doğruluk RO'nun zayıflığını gizler: Nested CV'de RO'nun doğruluğu EN-LR ile aynıdır (0,958), dengeli doğruluğu ise en düşüktür (0,945).
 
 \begin{table*}[t]
-\caption{Golub sonuçları: 38/34 sabit bölme ve 5$\times$5 nested CV (ortalama $\pm$ std [\%95 Gİ])}
+\caption{Golub sonuçları: ortalama $\pm$ std, altında \%95 Gİ; son sütun toplam karışıklık matrisi (pozitif sınıf AML). Her metrikte en iyi değer kalın.}
 \label{tab:golub}
 \centering
 \scriptsize
-\todo{Yöntem · protokol · Acc · BalAcc · Prec · Rec · Spec · F1 · AUC; en iyi değerler kalın}
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{0.8}
+\input{tablolar/golub_tr.tex}
 \end{table*}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{fig20_tum_yontemler.pdf}
-\caption{\todo{Golub ve MILE'da beş yöntemin 25 dış kattaki dengeli doğruluk ve AUC dağılımı.}}
+\includegraphics[width=0.92\columnwidth]{fig20_tum_yontemler.pdf}
+\caption{Golub ve MILE nested CV'de beş yöntemin 25 dış kattaki dengeli doğruluk dağılımı. Noktalar dış katları, elmaslar ortalamayı gösterir.}
 \label{fig:kutu}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{fig10_roc_pr.pdf}
-\caption{\todo{Golub nested CV ROC ve PR eğrileri.}}
+\includegraphics[width=0.92\columnwidth]{fig10_roc_pr.pdf}
+\caption{Golub nested CV'de ROC ve PR eğrileri. Her seed'de 72 hastanın dış kat tahminleri birleştirilmiş, eğriler 5 seed üzerinden ortalanmıştır.}
 \label{fig:roc}
 \end{figure}
 
 \subsection{MILE ve GSE7186}
-\todo{Aynı tablo yapısı (Tablo~\ref{tab:dis}); MILE'da RF'nin yeri; GSE7186'da LR/SVM; aktarım
-(Golub$\to$MILE, MILE$\to$Golub, Golub/MILE$\to$GSE7186) ve eşik kayması. Kaynak: model §13--15, §19.}
+Aynı protokol MILE'da daha dar aralıklar verir (Tablo~\ref{tab:dis}): EN-LR 0,986, SVM 0,984, RO 0,978 dengeli doğruluk alır. Örneklem büyüdüğü için Friedman ($p<0{,}001$) ve Wilcoxon testleri EN-LR ile SVM'yi RO'nun önüne koyar (Holm $p=0{,}003$ ve $0{,}004$); düzeltmeli t ise farkları anlamlı bulmaz ($p \geq 0{,}36$) ve farklar 0,01'in altındadır. GSE7186'da EN-LR 0,986 ve SVM 0,982 ile öndedir. RO burada da AML duyarlılığında geride kalır (0,896), ancak fark anlamlı değildir (Friedman $p=0{,}096$). Bonus modeller iki sette de ayrışmaz.
 
-\begin{table}[htbp]
-\caption{MILE ve GSE7186 nested CV ile aktarım sonuçları (BalAcc / AUC)}
+\begin{table*}[t]
+\caption{Benzer veri setleri: nested CV (5 kat $\times$ 5 seed), ortalama $\pm$ std. Gİ'ler ek materyalde verilmiştir.}
 \label{tab:dis}
 \centering
 \scriptsize
-\todo{veri seti · yöntem · BalAcc · AUC; aktarım satırları}
-\end{table}
+\setlength{\tabcolsep}{3pt}
+\input{tablolar/dis_tr.tex}
+\end{table*}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{fig19_aktarim.pdf}
-\caption{\todo{Veri setleri arası aktarım.}}
-\label{fig:aktarim}
-\end{figure}
-
-\subsection{Ablasyon}
-\todo{Tek tablo (Tablo~\ref{tab:ablasyon}): ön işleme adımları, $k$ eğrisi (Şekil~\ref{fig:k}), seçici türü,
-Grid/Randomized, iç seçim ölçütü (SVM'de 0,768 çöküşü), imputasyon. Kaynak: model §5, §8, §9, §9b, §9c, §19b.}
+\textbf{Aktarım (AS2, AS4).} Golub'da seçilen modeller MILE'da 0,946--0,962 dengeli doğruluk alır (Tablo~\ref{tab:aktarim}). Ters yönde EN-LR 0,882 ve SVM 0,904'e düşerken RO 0,985'te kalır. z-skorsuz ham birleştirmede sonuç çoğunlukla şans düzeyine iner (0,500--0,774). İki kaynaktan GSE7186'ya aktarımda dengeli doğruluk 0,954--0,980, AUC 0,996--0,999'dur. Hataların neredeyse tamamı yanlış pozitiftir: AML duyarlılığı 0,991--1,000 iken özgüllük 0,908--0,959'da kalır. AUC yüksek kalırken özgüllüğün düşmesi, karar eşiğinin platformlar arasında kaydığını düşündürmektedir; bu açıklama henüz sınanmamıştır.
 
 \begin{table}[htbp]
-\caption{Ablasyon özeti (Golub nested CV, BalAcc)}
+\caption{Aktarım: modeller kaynakta seçilir, hedefin tamamında bir kez ölçülür (BalAcc, 5 seed ortalaması). Ham: z-skorsuz birleştirme.}
+\label{tab:aktarim}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{tablolar/aktarim_tr.tex}
+\end{table}
+
+\subsection{Ablasyon}
+Tablo~\ref{tab:ablasyon}'da her satır tek bir adımı değiştirir. Ön işleme adımlarının etkisi 0,012'yi geçmez. RO'nun kırpma ve log olmadan biraz daha iyi sonuç vermesi (0,957), ağaçların monoton dönüşümlerden etkilenmemesiyle uyumludur. İfade filtresinin hiç etkisi yoktur; Welch seçimi ifade edilmeyen genleri büyük olasılıkla zaten üst sıralara almamaktadır. PCA, SVM'yi 0,980'e çıkarırken RO'yu 0,842'ye düşürür; iki fark da anlamlı değildir ($p=0{,}195$ ve $0{,}205$). Randomized Search, Grid ile aynı bütçede pratikte aynı sonucu verir (fark $\leq 0{,}004$, $p \geq 0{,}83$). En büyük etki iç seçim ölçütündendir: Yalnız AUC'ye göre seçim yapıldığında SVM 0,768'e, AML duyarlılığı 0,584'e düşer. $k$ eğrisi (Şekil~\ref{fig:k}a) 5 ile 1.000 gen arasında 0,937--0,976 bandında seyreder ve belirgin bir tepe göstermez. MLP'de epoch sınırını 300'den 1000'e çıkarmak BalAcc'yi 0,952'den 0,954'e taşır. Kayıp eğrilerinde eğitim ve doğrulama kaybı birlikte iner (Şekil~\ref{fig:k}b). GSE7186'da medyan yerine ortalama ya da KNN ile doldurmak sonucu en çok 0,004 değiştirir ($p \geq 0{,}83$).
+
+\begin{table}[htbp]
+\caption{Golub nested CV ablasyonları (BalAcc, 25 dış kat ortalaması)}
 \label{tab:ablasyon}
 \centering
 \scriptsize
-\todo{ablasyon · varyant · LR · SVM · RF · en küçük $p$}
+\setlength{\tabcolsep}{4pt}
+\input{tablolar/ablasyon_tr.tex}
 \end{table}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{fig12_k_egrisi.pdf}
-\caption{\todo{Seçilen gen sayısı $k$ ile performans.}}
+\includegraphics[width=\columnwidth]{fig26_k_ve_kayip.pdf}
+\caption{(a) Seçilen gen sayısı $k$ ile Golub nested CV dengeli doğruluğu; her $k$ için diğer ayarlar iç döngüde aranır. (b) MLP'nin eğitim ve doğrulama (eğitim katının iç \%20'si) kaybı; dikey çizgi en iyi epoch'ların medyanıdır.}
 \label{fig:k}
 \end{figure}
 
-\subsection{Yorumlanabilirlik, Hata Analizi ve Hesaplama Maliyeti}
-\todo{En önemli genler ve Golub'un 50 gen listesiyle örtüşme (Şekil~\ref{fig:onem}); gen seçim
-kararlılığı; hasta 66 ve 67; MILE'da t(8;14) alt sınıfı (Şekil~\ref{fig:hata}); yöntemlerin süreleri.
-Kaynak: model §11, §12, §17 ve süre tabloları.}
+\subsection{Yorumlanabilirlik, Hata Analizi ve Maliyet}
+38/34 son modellerinin en önemli genleri arasında (Ek Materyal Şekil~S1) CD33, MPO ve ELA2 gibi miyeloid belirteçler öne çıkar. Permutation importance küçüktür (34 testte AUC düşüşü 0,005'in altında); genler bilgi paylaştığından tek bir geni karıştırmak modeli bozmaz. $k=50$ ile 25 dış katta 126 farklı gen seçilmiş, 22'si her katta seçilmiştir; bunlar arasında CD33, MPO ve B hücresi belirteçleri CD19 ile MB-1 vardır ve 10'u EDA'daki ilk 50 gendendir.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{fig15_gen_onemi.pdf}
-\caption{\todo{En önemli genler.}}
-\label{fig:onem}
-\end{figure}
+Golub'da 72 hastanın 63'ü hiçbir tahminde yanlış sınıflanmaz. Test setindeki AML hastası 66, beş yöntemin 25 tahmininin hepsinde ALL denir; ALL hastası 67'nin hata oranı ise 0,76'dır (Ek Materyal Şekil~S2a). Hata oranı Present oranı, ölçek sapması ya da sınıf marjıyla ilişkili değildir (Spearman $|\rho| \leq 0{,}142$, $p \geq 0{,}23$). MILE'da 1.292 hastanın 1.210'u hiç yanlış sınıflanmaz; hatalar t(8;14) taşıyan olgun B-ALL alt sınıfında toplanır (13 hasta, ortalama hata oranı 0,194, Fisher Holm $p=0{,}010$; Ek Materyal Şekil~S2b).
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{fig22_hata_analizi.pdf}
-\caption{\todo{Hasta ve alt sınıf düzeyinde hata analizi.}}
-\label{fig:hata}
-\end{figure}
+\textbf{Maliyet.} Golub nested CV'de bir dış katın arama ve eğitim süresi ortalama EN-LR 3,3, SVM 1,5, RO 3,3, MLP 10,3 ve TabPFN 8,8 saniyedir (TabPFN GPU'da); MILE'da süreler 15--34 saniyedir ve en pahalısı EN-LR'dir (34,3 s).
+
+
 
 % =====================================================================
 \section{Tartışma}  % ~0,35 sayfa
-\todo{Hangi yöntem neden (farklar istatistiksel olarak anlamsız; RF'nin AML duyarlılığı);
-38/34 ile nested CV farkı; veri setleri arası tutarlılık; literatürle karşılaştırma (\%100 iddiaları);
-DL ve TabPFN'in yeri (Grinsztajn); sınırlılıklar (küçük örneklem, batch, eşik kayması, sonuçtan sonra
-değişen iki karar ve ablasyonları).}
+Üç veri setinde de yöntemler arasındaki farklar küçüktür ve düzeltmeli testlerde anlamlı değildir. Gen sayısının hasta sayısını çok aştığı bu problemde ayrımı birkaç düzine gen taşır; doğrusal modellerin yeterli olması ve en sık seçilen SVM ayarının çok küçük $C$'li doğrusal çekirdek olması bununla uyumludur. RO'nun AML duyarlılığındaki geriliği, az sayıdaki AML hastasının ağaç oylamasında azınlıkta kalmasıyla açıklanabilir; bu gerilik MILE'da büyük ölçüde kapanır. MILE'dan Golub'a aktarımda RO'nun en iyi olması, ölçeğe duyarsızlığının platform farkında avantaj sağladığını düşündürür.
+
+38/34 ile nested CV arasındaki fark tek bir küçük test setinin oynaklığını gösterir: 34 hastada bir AML hastası duyarlılığı yaklaşık 7 puan değiştirir ve test setinde AML oranı farklıdır (\%41 ve eğitimde \%29). Literatürdeki \%100 sonuçlarının bir kısmı bu oynaklıktan, bir kısmı da seçimin doğrulama dışında yapılmasından~\cite{ambroise2002} kaynaklanır; kontrolümüzde seçim katların dışına çıkınca rastgele etiketlerde AUC 0,418'den 0,911'e yükselmiştir. Nested sonuçlarımız Golub ve ark.'nın 34 hastanın 29'unu kesin ve doğru tahmin etmesiyle uyumludur; Golub-WV yeniden uygulamamız 30 kesin tahminin hepsini doğru yapmıştır. MLP ve TabPFN küçük örneklemde kazanç sağlamamıştır. Bu, tablo verisinde ağaç ve doğrusal yöntemlerin derin ağlarla rekabet ettiği bulgularıyla~\cite{grinsztajn2022} uyumludur; yine de TabPFN yalnız $k$ aranarak aynı düzeye ulaşmıştır.
+
+\textbf{Sınırlılıklar.} Golub yalnızca 72 hastadır ve bağımsız test seti tek bir bölmedir; GSE7186 yalnız çocuk hastaları kapsar ve aktarımdaki eşik kayması açıklaması sınanmamıştır. İç seçim ölçütü ve MLP epoch sınırı sonuçlar görüldükten sonra değiştirilmiştir. İkisi de ablasyonla raporlanmıştır, ancak tahminlere hafif iyimser bir yanlılık katmış olabilirler. Eski ölçütle de değerlendirildiği için 38/34 test seti fiilen iki kez kullanılmıştır.
 
 \section{Sonuç ve Gelecek Çalışmalar}  % ~0,15 sayfa
-\todo{AS1--AS4'e kısa cevaplar; gelecek: eşik kalibrasyonu, RNA-seq, daha fazla alt tip.}
+AS1: Sızıntısız nested CV'de Golub dengeli doğruluğu 0,945--0,961'dir; \%100 sonuçlarına ulaşılmaz. AS2: Veri setleri kendi içinde z-skora çevrildiğinde Golub modelleri MILE'da 0,946--0,962'ye ulaşır, ters yönde 0,882--0,985 alınır; ham birleştirmede aktarım çöker. AS3: Doğruluk, RO'nun AML hastalarını kaçırmasını gizler; dengeli doğruluk ve duyarlılık bunu gösterir. AS4: Bulgular cDNA verisinde de geçerlidir; EN-LR ile SVM önde, RO AML duyarlılığında geride kalır ve aktarım 0,954--0,980 verir. Gelecekte etiketsiz eşik kalibrasyonu, RNA-seq verisi ve alt tip sınıflandırması çalışılabilir.
 
 \section*{Teşekkür}
 Kodun ve metnin hazırlanmasında Claude Code (Claude Opus 5.5), literatür okumasında Google NotebookLM
@@ -292,6 +287,7 @@ Ayrıntılı beyan Ek A'dadır.
 % jmlr.org'dan doğrulandı).
 \begin{hyphenrules}{english}
 \begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
 \bibitem{golub1999} T. R. Golub \textit{et al.}, ``Molecular classification of cancer: Class discovery and class prediction by gene expression monitoring,'' \textit{Science}, vol. 286, no. 5439, pp. 531--537, 1999, doi: \url{10.1126/science.286.5439.531}.
 \bibitem{furey2000} T. S. Furey \textit{et al.}, ``Support vector machine classification and validation of cancer tissue samples using microarray expression data,'' \textit{Bioinformatics}, vol. 16, no. 10, pp. 906--914, 2000, doi: \url{10.1093/bioinformatics/16.10.906}.
 \bibitem{guyon2002} I. Guyon, J. Weston, S. Barnhill, and V. Vapnik, ``Gene selection for cancer classification using support vector machines,'' \textit{Mach. Learn.}, vol. 46, pp. 389--422, 2002, doi: \url{10.1023/A:1012487302797}.
@@ -317,13 +313,13 @@ Ayrıntılı beyan Ek A'dadır.
 \bibitem{zhou2025} S. Zhou, V. Agarwal, A. Gopinath, and T. Kassis, ``The limitations of TabPFN for high-dimensional RNA-seq analysis,'' \textit{bioRxiv} (ön baskı), 2025, doi: \url{10.1101/2025.08.15.670537}.
 \bibitem{andersson2007} A. Andersson \textit{et al.}, ``Microarray-based classification of a consecutive series of 121 childhood acute leukemias: Prediction of leukemic and genetic subtype as well as of minimal residual disease status,'' \textit{Leukemia}, vol. 21, no. 6, pp. 1198--1203, 2007, doi: \url{10.1038/sj.leu.2404688}.
 \bibitem{benjamini1995} Y. Benjamini and Y. Hochberg, ``Controlling the false discovery rate: A practical and powerful approach to multiple testing,'' \textit{J. Roy. Stat. Soc. B}, vol. 57, no. 1, pp. 289--300, 1995, doi: \url{10.1111/j.2517-6161.1995.tb02031.x}.
-\bibitem{pedregosa2011} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011. [Online]. Available: \url{https://jmlr.org/papers/v12/pedregosa11a.html}
+\bibitem{pedregosa2011} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011, \url{jmlr.org/papers/v12/pedregosa11a.html}.
 \bibitem{zou2005} H. Zou and T. Hastie, ``Regularization and variable selection via the elastic net,'' \textit{J. Roy. Stat. Soc. B}, vol. 67, no. 2, pp. 301--320, 2005, doi: \url{10.1111/j.1467-9868.2005.00503.x}.
 \bibitem{cortes1995} C. Cortes and V. Vapnik, ``Support-vector networks,'' \textit{Mach. Learn.}, vol. 20, no. 3, pp. 273--297, 1995, doi: \url{10.1007/BF00994018}.
 \bibitem{breiman2001} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001, doi: \url{10.1023/A:1010933404324}.
-\bibitem{bergstra2012} J. Bergstra and Y. Bengio, ``Random search for hyper-parameter optimization,'' \textit{J. Mach. Learn. Res.}, vol. 13, pp. 281--305, 2012. [Online]. Available: \url{https://jmlr.org/papers/v13/bergstra12a.html}
+\bibitem{bergstra2012} J. Bergstra and Y. Bengio, ``Random search for hyper-parameter optimization,'' \textit{J. Mach. Learn. Res.}, vol. 13, pp. 281--305, 2012, \url{jmlr.org/papers/v13/bergstra12a.html}.
 \bibitem{nadeau2003} C. Nadeau and Y. Bengio, ``Inference for the generalization error,'' \textit{Mach. Learn.}, vol. 52, no. 3, pp. 239--281, 2003, doi: \url{10.1023/A:1024068626366}.
-\bibitem{demsar2006} J. Demšar, ``Statistical comparisons of classifiers over multiple data sets,'' \textit{J. Mach. Learn. Res.}, vol. 7, pp. 1--30, 2006. [Online]. Available: \url{https://jmlr.org/papers/v7/demsar06a.html}
+\bibitem{demsar2006} J. Demšar, ``Statistical comparisons of classifiers over multiple data sets,'' \textit{J. Mach. Learn. Res.}, vol. 7, pp. 1--30, 2006, \url{jmlr.org/papers/v7/demsar06a.html}.
 \end{thebibliography}
 \end{hyphenrules}
 

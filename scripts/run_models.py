@@ -32,7 +32,7 @@ from src.ablation import (K_CURVE, SELECTORS, VARIANTS, run_k_curve, run_preproc
 from src.interpret import (gene_descriptions, permutation_importance_fixed, run_learning_curves,
                            selection_stability)
 from src.model_plots import (plot_all_methods_box, plot_confusion, plot_cv_box, plot_hparam, plot_importance,
-                             plot_errors, plot_k_curve, plot_learning, plot_loss_curves, plot_roc_pr,
+                             plot_errors, plot_k_and_loss, plot_k_curve, plot_learning, plot_loss_curves, plot_roc_pr,
                              plot_transfer)
 from src.models import get_models
 from src.baselines import MODULE_PIPE, get_baselines, get_module_baseline
@@ -567,7 +567,8 @@ def main():
     figs = []
     for lang in ("tr", "en"):
         figs += [plot_all_methods_box(pd.concat([nf, bn]), pd.concat([mf, bm]), "fig20_tum_yontemler", lang),
-                 plot_loss_curves(lcg, lcm, "fig21_mlp_kayip", lang)]
+                 plot_loss_curves(lcg, lcm, "fig21_mlp_kayip", lang),
+                 plot_k_and_loss(kc, lcg, "fig26_k_ve_kayip", lang)]  # final raporu için birleşik şekil
     md += ["Üretilen dosyalar: " + ", ".join(f"`{f}`" for f in figs), ""]
 
     md += section_errors()

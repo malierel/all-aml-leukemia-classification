@@ -6,6 +6,10 @@
 \usepackage[margin=1.6cm]{geometry}
 \usepackage{booktabs,xltabular,array}
 \usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{figures/}}
+% babel-turkish '=' işaretini özel karakter yapıyor; includegraphics'in width= gibi anahtarları bozulmasın
+\AtBeginDocument{\shorthandoff{=}}
 \usepackage[hidelinks]{hyperref}
 \setlength{\tabcolsep}{3pt}
 \setlength{\parindent}{0pt}
@@ -421,6 +425,8 @@ Golub eğitim t ile GSE7186 t arasında Spearman $\rho$ & 0.38 & \texttt{figures
 \addcontentsline{toc}{part}{Bölüm II: Model deneyleri}
 
 Bu dosya \texttt{python scripts/\allowbreak{}run\_\allowbreak{}models.py} ile her seferinde baştan yazılır; her sayı koddan gelir.
+
+Pipeline diyagramı: \texttt{figures/\allowbreak{}fig01\_\allowbreak{}pipeline.pdf}, \texttt{figures/\allowbreak{}fig01\_\allowbreak{}pipeline\_\allowbreak{}en.pdf}
 
 \section*{1. Sızıntısız pipeline ve sızıntı kontrolü}
 \addcontentsline{toc}{section}{1. Sızıntısız pipeline ve sızıntı kontrolü}
@@ -1805,4 +1811,79 @@ TabPFN & RandomForest & 0,019 & 0,38 & 1,000 \\
 
 
 Üretilen dosyalar: \texttt{figures/\allowbreak{}fig23\_\allowbreak{}gse7186\_\allowbreak{}cv\_\allowbreak{}kutu.pdf}, \texttt{figures/\allowbreak{}fig24\_\allowbreak{}gse7186\_\allowbreak{}roc\_\allowbreak{}pr.pdf}, \texttt{figures/\allowbreak{}fig25\_\allowbreak{}gse7186\_\allowbreak{}karisiklik.pdf}, \texttt{figures/\allowbreak{}fig23\_\allowbreak{}gse7186\_\allowbreak{}cv\_\allowbreak{}kutu\_\allowbreak{}en.pdf}, \texttt{figures/\allowbreak{}fig24\_\allowbreak{}gse7186\_\allowbreak{}roc\_\allowbreak{}pr\_\allowbreak{}en.pdf}, \texttt{figures/\allowbreak{}fig25\_\allowbreak{}gse7186\_\allowbreak{}karisiklik\_\allowbreak{}en.pdf}
+\clearpage
+\section*{Bölüm III: Ana metne sığmayan şekiller}
+\addcontentsline{toc}{section}{Bölüm III: Ana metne sığmayan şekiller}
+\renewcommand{\figurename}{Şekil}\renewcommand{\thefigure}{S\arabic{figure}}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig15_gen_onemi.pdf}
+\caption{38/34 son modellerinde (seed 42) en önemli 8 gen: EN-LR ve SVM'de mutlak katsayı, RO'da Gini önemi; seçilen genler üzerinde toplam 1'e ölçeklenmiş.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig22_hata_analizi.pdf}
+\caption{Hata analizi (nested CV, 5 yöntem × 5 seed): (a) Golub'da en az bir kez yanlış sınıflanan hastalar, (b) MILE'da alt sınıflara göre ortalama hata oranı.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig19_aktarim.pdf}
+\caption{Golub ve MILE arasında aktarım: veri seti içi z-skor ile ham birleştirme.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig11_karisiklik.pdf}
+\caption{Golub nested CV toplam karışıklık matrisleri (5 seed × 72 hasta), satır yüzdeleri.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig13_hiperparametre.pdf}
+\caption{Hiperparametre duyarlılığı: iç döngüde her ayarın ortalama dengeli doğruluğu.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig14_ogrenme_egrisi.pdf}
+\caption{Öğrenme eğrileri: eğitim hasta sayısına göre eğitim ve doğrulama skoru.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig12_k_egrisi.pdf}
+\caption{Seçilen gen sayısı k ile Golub nested CV dengeli doğruluğu (ayrı sürüm).}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig21_mlp_kayip.pdf}
+\caption{MLP eğitim ve doğrulama kaybı, Golub ve MILE (ayrı sürüm).}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig16_mile_cv_kutu.pdf}
+\caption{MILE nested CV dış kat skorları.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig17_mile_roc_pr.pdf}
+\caption{MILE nested CV ROC ve PR eğrileri.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig18_mile_karisiklik.pdf}
+\caption{MILE nested CV karışıklık matrisleri.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig23_gse7186_cv_kutu.pdf}
+\caption{GSE7186 nested CV dış kat skorları.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig24_gse7186_roc_pr.pdf}
+\caption{GSE7186 nested CV ROC ve PR eğrileri.}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.6\linewidth,height=0.8\textheight,keepaspectratio]{fig25_gse7186_karisiklik.pdf}
+\caption{GSE7186 nested CV karışıklık matrisleri.}
+\end{figure}
+
 \end{document}

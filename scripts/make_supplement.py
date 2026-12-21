@@ -23,7 +23,7 @@ REPORTS = ROOT / "reports"
 
 def main():
     tex = build((REPORTS / "eda_sonuclari.md").read_text(encoding="utf-8"),
-                (REPORTS / "model_sonuclari.md").read_text(encoding="utf-8"))
+                (REPORTS / "model_sonuclari.md").read_text(encoding="utf-8"), ROOT / "figures")
     out = REPORTS / "ek_materyal.tex"
     out.write_text(tex, encoding="utf-8")
     print(f"Yazıldı: {out}")

@@ -325,6 +325,42 @@ def plot_loss_curves(lc_g, lc_m, base, lang="tr"):
     return save_fig(fig, _name(base, lang))
 
 
+T["tr"].update({"k_short": "Seçilen gen sayısı k (log)", "kpanel": "(a) k eğrisi (nested CV)",
+                "losspanel": "(b) MLP kaybı (Golub)"})
+T["en"].update({"k_short": "Selected genes k (log)", "kpanel": "(a) k curve (nested CV)",
+                "losspanel": "(b) MLP loss (Golub)"})
+
+
+def plot_k_and_loss(kc, lc_g, base, lang="tr"):
+    """Final raporu için iki şekli yan yana koyuyoruz: (a) k-performans eğrisi, (b) Golub'da MLP'nin
+    eğitim/doğrulama kaybı. 6 sayfa sınırında iki ayrı şekil yer kaplıyordu; ayrı sürümleri (fig12, fig21)
+    ek materyalde duruyor. Çizim mantığı plot_k_curve ve plot_loss_curves ile aynı."""
+    t = T[lang]
+    fig, axes = plt.subplots(1, 2, figsize=(FIG_WIDTH, 1.7))
+    ax = axes[0]
+    for m in kc["method"].unique():
+        g = kc[kc.method == m].groupby("k")["balanced_accuracy"].mean()
+        ax.plot(g.index, g.values, marker="o", ms=2, lw=0.9, color=METHOD_COLORS[m], label=t["short"][m])
+    ks = sorted(kc["k"].unique())
+    ax.set_xscale("log"); ax.set_xticks(ks); ax.set_xticklabels(ks, fontsize=5, rotation=45)
+    ax.minorticks_off()
+    ax.set_xlabel(t["k_short"], fontsize=6.5); ax.set_ylabel(t["balanced_accuracy"], fontsize=6.5)
+    ax.set_title(t["kpanel"], fontsize=7); ax.grid(alpha=0.3); ax.legend(frameon=False, fontsize=5.5)
+    ax = axes[1]
+    g = lc_g.groupby("epoch")[["train_loss", "val_loss"]].mean()
+    ax.plot(g.index, g.train_loss, color=METHOD_COLORS["MLP"], lw=1, label=t["train"])
+    ax.plot(g.index, g.val_loss, "--", color=METHOD_COLORS["MLP"], lw=1, label=t["valid"])
+    ax.axvline(lc_g.groupby(["seed", "fold"]).best_epoch.first().median(), color="gray", ls=":", lw=0.8)
+    ax.set_xlabel(t["epoch"], fontsize=6.5); ax.set_ylabel(t["loss"], fontsize=6.5)
+    ax.set_title(t["losspanel"], fontsize=7); ax.grid(alpha=0.3)
+    # dar panelde uzun etiketler eksen yazısına taşıyordu; kısa etiket ("eğitim", "doğrulama") yeterli
+    ax.legend(frameon=False, fontsize=5.5, loc="upper right")
+    for a in axes:
+        a.tick_params(labelsize=5.5)
+    fig.tight_layout()
+    return save_fig(fig, _name(base, lang))
+
+
 # ---- Hata analizi şekli ----
 T["tr"].update({"err_rate": "Hata oranı", "patient": "Hasta no", "err_a": "(a) Golub: en zor hastalar",
                 "err_b": "(b) MILE: alt sınıfa göre hata"})

@@ -104,6 +104,10 @@ PREAMBLE = r"""% Bu dosya scripts/make_supplement.py ile otomatik üretilir; ell
 \usepackage[margin=1.6cm]{geometry}
 \usepackage{booktabs,xltabular,array}
 \usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{figures/}}
+% babel-turkish '=' işaretini özel karakter yapıyor; includegraphics'in width= gibi anahtarları bozulmasın
+\AtBeginDocument{\shorthandoff{=}}
 \usepackage[hidelinks]{hyperref}
 \setlength{\tabcolsep}{3pt}
 \setlength{\parindent}{0pt}
@@ -124,7 +128,44 @@ sonuç dosyalarındaki numaralardır; final raporunda bu bölümlere ``Ek Matery
 """
 
 
-def build(eda_md, model_md):
+# Final raporunun 6 sayfasına sığmayan model şekilleri. Rapor bunlara "Ek Materyal Şekil Sn" diye atıf yapıyor;
+# sıra değişirse rapordaki atıflar da değişmeli.
+SUPP_FIGURES = [
+    ("fig15_gen_onemi", "38/34 son modellerinde (seed 42) en önemli 8 gen: EN-LR ve SVM'de mutlak katsayı, "
+                        "RO'da Gini önemi; seçilen genler üzerinde toplam 1'e ölçeklenmiş."),
+    ("fig22_hata_analizi", "Hata analizi (nested CV, 5 yöntem × 5 seed): (a) Golub'da en az bir kez yanlış "
+                           "sınıflanan hastalar, (b) MILE'da alt sınıflara göre ortalama hata oranı."),
+    ("fig19_aktarim", "Golub ve MILE arasında aktarım: veri seti içi z-skor ile ham birleştirme."),
+    ("fig11_karisiklik", "Golub nested CV toplam karışıklık matrisleri (5 seed × 72 hasta), satır yüzdeleri."),
+    ("fig13_hiperparametre", "Hiperparametre duyarlılığı: iç döngüde her ayarın ortalama dengeli doğruluğu."),
+    ("fig14_ogrenme_egrisi", "Öğrenme eğrileri: eğitim hasta sayısına göre eğitim ve doğrulama skoru."),
+    ("fig12_k_egrisi", "Seçilen gen sayısı k ile Golub nested CV dengeli doğruluğu (ayrı sürüm)."),
+    ("fig21_mlp_kayip", "MLP eğitim ve doğrulama kaybı, Golub ve MILE (ayrı sürüm)."),
+    ("fig16_mile_cv_kutu", "MILE nested CV dış kat skorları."),
+    ("fig17_mile_roc_pr", "MILE nested CV ROC ve PR eğrileri."),
+    ("fig18_mile_karisiklik", "MILE nested CV karışıklık matrisleri."),
+    ("fig23_gse7186_cv_kutu", "GSE7186 nested CV dış kat skorları."),
+    ("fig24_gse7186_roc_pr", "GSE7186 nested CV ROC ve PR eğrileri."),
+    ("fig25_gse7186_karisiklik", "GSE7186 nested CV karışıklık matrisleri."),
+]
+
+
+def figures_latex(fig_dir):
+    """Ek şekiller bölümü; dosyası olmayan şekli atlıyoruz (ör. o deney henüz çalıştırılmadıysa)."""
+    out = ["\\section*{Bölüm III: Ana metne sığmayan şekiller}",
+           "\\addcontentsline{toc}{section}{Bölüm III: Ana metne sığmayan şekiller}",
+           "\\renewcommand{\\figurename}{Şekil}\\renewcommand{\\thefigure}{S\\arabic{figure}}"]
+    for name, cap in SUPP_FIGURES:
+        if not (fig_dir / f"{name}.pdf").exists():
+            continue
+        out += ["\\begin{figure}[p]", "\\centering",
+                f"\\includegraphics[width=0.6\\linewidth,height=0.8\\textheight,keepaspectratio]{{{name}.pdf}}",
+                f"\\caption{{{cap}}}", "\\end{figure}"]
+    return "\n".join(out) + "\n"
+
+
+def build(eda_md, model_md, fig_dir=None):
     """Tam LaTeX belgesini döndürüyoruz."""
+    figs = "\n\\clearpage\n" + figures_latex(fig_dir) if fig_dir is not None else ""
     return (PREAMBLE + md_to_latex(eda_md, "Bölüm I: Keşifsel veri analizi (EDA)")
-            + "\n\\clearpage\n" + md_to_latex(model_md, "Bölüm II: Model deneyleri") + "\n\\end{document}\n")
+            + "\n\\clearpage\n" + md_to_latex(model_md, "Bölüm II: Model deneyleri") + figs + "\n\\end{document}\n")

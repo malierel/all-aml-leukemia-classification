@@ -1,0 +1,16 @@
+% Otomatik üretildi: scripts/make_report_tables.py. Elle düzenlemeyin.
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Varyant & EN-LR & SVM & RO \\
+\midrule
+Tam pipeline (ana) & 0,955 & 0,961 & 0,945 \\
+\midrule
+Kırpma+log$_2$ yok & 0,946 & 0,957 & 0,957 \\
+İfade filtresi yok & 0,955 & 0,961 & 0,945 \\
+Ölçekleme yok & 0,952 & 0,955 & 0,945 \\
+Seçici: L1 (gömülü) & 0,955 & 0,950 & 0,943 \\
+Seçici: PCA & 0,930 & 0,980 & 0,842 \\
+Randomized Search & 0,958 & 0,961 & 0,947 \\
+İç ölçüt: yalnız AUC & 0,951 & 0,768 & 0,933 \\
+\bottomrule
+\end{tabular}
