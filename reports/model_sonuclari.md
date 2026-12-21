@@ -2,6 +2,8 @@
 
 Bu dosya `python scripts/run_models.py` ile her seferinde baştan yazılır; her sayı koddan gelir.
 
+Pipeline diyagramı: `figures/fig01_pipeline.pdf`, `figures/fig01_pipeline_en.pdf`
+
 ## 1. Sızıntısız pipeline ve sızıntı kontrolü
 
 Zincir (`src/pipeline.py`): ClipLog2 (20–16.000 kırpma + log2) → ExpressedFilter (eğitim katındaki

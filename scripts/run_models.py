@@ -438,6 +438,9 @@ def main():
 
     md = ["# Model Deneyleri — Sonuçlar (Final)", "",
           "Bu dosya `python scripts/run_models.py` ile her seferinde baştan yazılır; her sayı koddan gelir.", ""]
+    # Yöntem bölümündeki pipeline diyagramı (fig01); veri gerektirmiyor, her çalıştırmada yeniden çiziliyor
+    from src.pipeline_diagram import plot_pipeline
+    md += ["Pipeline diyagramı: " + ", ".join(f"`{plot_pipeline(l)}`" for l in ("tr", "en")), ""]
     md += section_leakage()
     md += section_search_space()
 
