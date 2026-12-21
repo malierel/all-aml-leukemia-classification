@@ -107,25 +107,46 @@ Yaqoob 2024~\cite{yaqoob2024} & RDO, 4--14 gen & XGBoost & 3-kat CV, LOOCV & Dı
 Tablo~\ref{tab:lit}'deki çalışmaların çoğu Golub verisinde \%95--100 doğruluk bildirir. Öznitelik seçimini ve hiperparametre ayarını birlikte nested CV'ye alan bir çalışma yoktur; en az üçünde seçim kısmen ya da tamamen CV dışında yapılmıştır. Sınıflar dengesiz olduğu halde çoğu yalnızca doğruluk raporlar. Seçim yanlılığını düzelten çalışmalarda~\cite{ambroise2002,diaz2006} hata \%5--7,5 düzeyine çıkar. Bulgularını farklı platformda üretilmiş bağımsız bir veri setinde sınayan bir çalışma da yoktur; Golub'un test seti bile aynı yongadan gelir. Bu çalışma bu boşlukları sızıntısız nested CV, dengeli metrikler ve iki ayrı dış veri setiyle kapatmayı hedefler.
 
 % =====================================================================
-\section{Veri Setleri}  % ~0,75 sayfa
-\todo{Golub (Kaggle/CC0, Hu6800, 72 = 38/34, 47/25); MILE (GSE13159, GPL570, 1.292, 750/542);
-GSE7186 (Andersson 2007, GPL4861 cDNA, iki kanallı log oran, 121 = 98/23, \%7,19 eksik).
-Biyolojik bağlam (kemik iliği/periferik kan, alt tipler), uyumlaştırma (prob$\to$gen, ortak gen sayıları
-4.975 ve 3.356), batch/platform farkları. Kaynak: EDA §1--10.}
+\section{Veri Setleri}\label{sec:veri}  % ~0,75 sayfa
+\textbf{Golub verisi}~\cite{golub1999} Kaggle'da CC0 lisansıyla yayımlanan sürümden alınmıştır. Kemik iliği ve periferik kan örneklerinden oluşan 72 hasta Hu6800 yongasıyla (7.129 prob, 58'i AFFX kontrol probu) ölçülmüştür. Orijinal bölünme 38 eğitim (27 ALL, 11 AML) ve 34 bağımsız test (20 ALL, 14 AML) hastasıdır. Değerler ham MAS sinyalidir: Eğitim setindeki değerlerin \%28,49'u negatiftir ve negatif değerlerin \%99,28'i ``Absent'' çağrısı taşır. Bu nedenle Dudoit ve ark.~\cite{dudoit2002} yaklaşımına benzer biçimde değerler 20--16.000 aralığına kırpılıp log$_2$ dönüşümü uygulanmıştır. Hasta sütunları dosyada numara sırasında değildir; etiketler sütun sırasıyla eşlenseydi test setinde 14 hasta yanlış etiketlenecekti, bu yüzden eşleme hasta numarasıyla yapılmıştır. Eğitim setinde 602 gen Benjamini--Hochberg~\cite{benjamini1995} FDR $<0{,}05$ düzeyinde anlamlıdır. Eğitim ve test arasında küçük bir ölçek farkı vardır (yalnız ALL hastalarında hasta ortalaması 7,020 ve 6,895, Mann--Whitney $p=0{,}072$); hasta medyanına göre ortalandığında iki set arasında anlamlı fark gösteren gen sayısı 2'ye iner.
+% EDA §1, §2, §5, §6
+
+\textbf{MILE verisi}~\cite{haferlach2010}, üç kıtada 11 merkezde yürütülen çalışmanın Aşama~I bölümüdür (GEO GSE13159, HG-U133 Plus 2.0). 2.096 hastadan sekiz ALL alt sınıfı (750 hasta) ile altı AML alt sınıfı (542 hasta) seçilmiş, diğer tanılar dışarıda bırakılmıştır. Örneklerin 1.211'i kemik iliği, 81'i periferik kandır. Değerler quantile normalize edilmiş, 0--1 aralığına ölçeklenmiş ve log benzeri sıkıştırılmıştır; bu yüzden kırpma ve log uygulanmamıştır.
+% EDA §7
+
+\textbf{GSE7186}~\cite{andersson2007}, 121 çocuk akut lösemisinin iki kanallı 27K cDNA yongasıyla (GPL4861) ölçülmüş profilidir. Değerler evrensel bir referans RNA'ya göre log oranıdır; gönderenlerce lowess ile normalize edilmiş ve gen bazında merkezlenmiştir. Altı sağlıklı kemik iliği örneği atıldıktan sonra 98 ALL (87 B soy, 11 T-ALL) ve 23 AML kalmıştır. Değerlerin \%7,19'u eksiktir ve eksiklik oranı ALL ile AML arasında farklı değildir (Mann--Whitney $p=0{,}43$). Bu set, farklı bir teknoloji ve ölçüm birimi getirdiği için AS4'ü sınamak amacıyla seçilmiştir.
+% EDA §10
+
+\textbf{Uyumlaştırma.} Prob kimlikleri her platformun anotasyonuyla gen sembollerine eşlenmiş, sembolsüz ve birden çok gene eşlenen problar atılmıştır. Aynı gene düşen problardan Golub ve MILE'da ortalama ifadesi en yüksek olan seçilmiş (Golub'da ortalama yalnız eğitim setinden hesaplanmıştır), GSE7186'da ise problar ortalanmıştır (gen düzeyinde eksik oranı \%4,36). Golub ile MILE'ın 4.975, üç veri setinin 3.356 ortak geni vardır. Golub ve GSE7186 içindeki deneyler kendi öznitelikleriyle (Golub'da AFFX dışı 7.071 prob, GSE7186'da 9.677 gen), MILE ve aktarım deneyleri ortak genlerle yapılmıştır. Ham değerlerle birleştirildiğinde PCA'nın ilk bileşeni varyansın \%97,19'unu açıklar ve yalnızca veri setlerini ayırır. Her veri seti kendi içinde z-skora çevrildiğinde ise sınıf ayrımı görünür hale gelir (sınıf siluet skoru 0,35). Golub eğitim setinde anlamlı genlerin \%86,04'ünde AML--ALL farkının yönü MILE'da, \%80,55'inde GSE7186'da da aynıdır.
+% EDA §8, §10
 
 \begin{table}[htbp]
 \caption{Veri setleri}
 \label{tab:veri}
 \centering
 \scriptsize
-\todo{veri seti · kaynak · platform · $n$ · $p$ · sınıflar · dağılım · ölçek/eksik}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}l L L L@{}}
+\toprule
+ & Golub~\cite{golub1999} & MILE~\cite{haferlach2010} & GSE7186~\cite{andersson2007} \\
+\midrule
+Erişim & Kaggle, CC0 & GEO GSE13159 & GEO GSE7186 \\
+Platform & Hu6800 (GPL80) & HG-U133 Plus 2.0 (GPL570) & 27K cDNA, iki kanal (GPL4861) \\
+Ölçek & Ham MAS sinyali, negatif değerli & Quantile normalize, 0--1 & Log oran (hasta/referans) \\
+$n$ & 72 (38 eğitim / 34 test) & 1.292 & 121 \\
+ALL / AML & 47 / 25 & 750 / 542 & 98 / 23 \\
+$p$ (prob $\to$ gen) & 7.129 $\to$ 5.033 & 54.675 $\to$ 21.655 & 21.370 $\to$ 9.677 \\
+Eksik değer & Yok & Yok & \%7,19 \\
+\midrule
+Ortak gen & \multicolumn{3}{l}{Golub--MILE 4.975; üç veri seti 3.356} \\
+\bottomrule
+\end{tabularx}
 \end{table}
 
 % =====================================================================
-\section{Yöntem}  % ~1 sayfa
+\section{Yöntem}\label{sec:yontem}  % ~1 sayfa
 \subsection{Sızıntısız Pipeline}
-\todo{Şekil~\ref{fig:pipeline} üzerinden adımlar; her öğrenen adımın yalnızca eğitim katında fit edilmesi;
-veri setine göre farklılıklar (kırpma yalnız Golub, imputasyon yalnız GSE7186); sınıf ağırlıkları.}
+Veriden bir şey öğrenen her adım tek bir scikit-learn~\cite{pedregosa2011} \texttt{Pipeline} nesnesinde toplanmış ve yalnızca eğitim katında fit edilmiştir (Şekil~\ref{fig:pipeline}). Golub'da değerler önce kırpılıp log$_2$'ye çevrilir; bu adım veriden bir şey öğrenmez. Ardından eğitim katındaki hastaların en az \%10'unda taban değerin üstüne çıkmayan genler atılır. Eşik bilinçli olarak düşük tutulmuştur: AML eğitim setinin yaklaşık \%29'u olduğundan yalnız AML'de ifade edilen bir gen yüksek bir eşikte yanlışlıkla elenebilirdi. MILE ve GSE7186'da yalnızca sabit genler atılır. GSE7186'da ilk adım, eksik değerlerin eğitim katı medyanıyla doldurulmasıdır. Medyan sonuçlar görülmeden önce seçilmiş, ortalama ve KNN yalnızca ablasyonda denenmiştir. Sonra genler z-skora çevrilir ve Welch t istatistiğinin mutlak değerine göre en iyi $k$ gen seçilir. Sınıf dengesizliği için bütün sınıflandırıcılarda sınıf ağırlıkları dengelenmiştir.
 
 \begin{figure}[t]
 \centering
@@ -136,29 +157,38 @@ katında öğrenilir; test katı hiçbir öğrenme adımına girmez.}
 \end{figure}
 
 \subsection{Yöntemler ve Hiperparametre Arama}
-\todo{Elastic-Net LR, SVM (doğrusal/RBF), Rastgele Orman; arama uzayı tablosu; Grid Search (Randomized
-ile karşılaştırma ablasyonda); iç seçim kuralı BalAcc$\to$AUC ve gerekçesi.}
+Üç ana yöntem kullanılmıştır: elastik ağ cezalı lojistik regresyon (EN-LR)~\cite{zou2005}, doğrusal ve RBF çekirdekli SVM~\cite{cortes1995} ve 300 ağaçlı RF~\cite{breiman2001}. İlk ikisi ölçeklemeye duyarlıdır; RF ise monoton dönüşümlerden etkilenmez. Arama uzayları Tablo~\ref{tab:arama}'da verilmiştir ve $k$ her yöntemde hiperparametrelerle birlikte aranır. İç döngüde 5 katlı tabakalı CV üzerinde Grid Search yapılır; aynı bütçeyle Randomized Search~\cite{bergstra2012} ablasyonda karşılaştırılmıştır. En iyi ayar önce dengeli doğruluğa (BalAcc), eşitlikte ROC-AUC'ye göre seçilir. İlk denemede yalnızca AUC kullanılmıştı. İç katlarda AUC birçok ayarda 1'e dayandığı için SVM en sade ayara düşmüş ve hastaların çoğuna ALL demiştir. Kural bu yüzden değiştirilmiş, iki kural ablasyonla karşılaştırılmıştır (Bölüm~\ref{sec:sonuc}).
 
 \begin{table}[htbp]
-\caption{Arama uzayları (parametre · aralık · ölçek · en sık seçilen değer)}
+\caption{Arama uzayları ve Golub nested CV'de en sık seçilen ayar (25 dış kat)}
 \label{tab:arama}
 \centering
 \scriptsize
-\todo{model §2 ve §4 ``en sık seçilen ayarlar''}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}l L L@{}}
+\toprule
+Yöntem & Aranan değerler (tümünde $k \in \{10, 50, 200\}$) & En sık seçilen (sayı) \\
+\midrule
+EN-LR & $C$: $10^{-2}$--$10^{2}$, 5 değer, log; l1\_ratio: 0,1 / 0,5 / 0,9 & $C=0{,}01$, l1\_ratio $=0{,}1$; $k=10$ (7) ve $k=50$ (7) \\
+SVM & Doğrusal: $C$: $10^{-3}$--$10$, 5 değer, log; RBF: $C$: 0,1--100, 4 değer; $\gamma$: $10^{-3}$--$10^{-1}$, 3 değer, log & Doğrusal, $C=0{,}001$, $k=200$ (11) \\
+RF & max\_features: $\sqrt{p}$ / 0,3; min\_samples\_leaf: 1 / 3 & $\sqrt{p}$, yaprak 1; $k=50$ (8) ve $k=10$ (8) \\
+MLP & Gizli birim: 32 / 128; dropout: 0,2 / 0,5; weight decay: $10^{-4}$ / $10^{-2}$ & dropout 0,2, wd $10^{-4}$, $k=10$; 32 birim (7), 128 birim (7) \\
+TabPFN & Yalnız $k$ & $k=200$ (13) \\
+\bottomrule
+\end{tabularx}
 \end{table}
+% model §2, §4 ve §16b "en sık seçilen ayarlar"
 
 \subsection{Bonus Modeller}
-\todo{B1: MLP (dropout, weight decay, erken durdurma iç katta, 1000 epoch sınırı); B2: TabPFN v2
-(öznitelik sınırı nedeniyle $k \le 500$, GPU). Aynı dış katlar.}
+B1 için iki gizli katmanlı, dropout ve AdamW weight decay'li bir MLP kullanılmıştır. Eğitim katının \%20'si erken durdurmaya ayrılır (sabır 30 epoch, en çok 1000 epoch); gizli birim sayısı, dropout ve weight decay iç döngüde aranır. Epoch sınırı başlangıçta 300'dü. Kayıp eğrilerinde Golub'da en iyi epoch'un bu sınıra dayandığı görülünce sınır 1000'e çıkarılmış ve iki sınır ablasyonla karşılaştırılmıştır. B2 için önceden eğitilmiş tablo transformer'ı TabPFN~v2~\cite{hollmann2025} kullanılmıştır. Yaklaşık 500 öznitelik sınırı nedeniyle önce Welch ile en çok 200 gen seçilir ve yalnızca $k$ aranır. İki model de ana yöntemlerle aynı dış katlarda değerlendirilmiştir.
 
 \subsection{Doğrulama, Metrikler ve İstatistik}
-\todo{(a) 38/34 sabit bölme, test seti bir kez; (b) 72 hastada 5$\times$5 nested CV, seed 42--46;
-MILE ve GSE7186'da aynı protokol; aktarım deneyleri (veri seti içi z-skor). 7 metrik, ortalama $\pm$ std,
-Nadeau--Bengio düzeltmeli \%95 Gİ; düzeltmeli t, Friedman, Wilcoxon, Holm; 38/34'te McNemar.
-Yazılım ve donanım: Python 3.12, scikit-learn 1.5.1, PyTorch 2.5.1, TabPFN 2.0.9, RTX 2070 SUPER.}
+\textbf{(a) Sabit bölme:} Golub'un 38/34 bölmesinde model seçimi 38 eğitim hastasında iç CV ile yapılır; 34 test hastası yalnızca bir kez, seçim bittikten sonra kullanılır. Bölme sabit olduğu için 5 seed yalnızca modellerin kendi rastgeleliğini değiştirir. \textbf{(b) Nested CV:} 72 hastanın tamamında dış döngü 5 katlı tabakalı CV'dir ve 5 seed (42--46) ile tekrarlanır (25 dış kat). Bütün yöntemler aynı katları kullanır; MILE ve GSE7186'da da aynı protokol uygulanmıştır. \textbf{Aktarım:} Model kaynak veri setinde seçilip hedef veri setinin tamamında bir kez ölçülür. Platform farkını gidermek için her veri seti etiket kullanılmadan kendi içinde gen bazında z-skora çevrilir.
+
+Accuracy, BalAcc, Precision, Recall, Specificity, F1 ve ROC-AUC (pozitif sınıf AML) ortalama $\pm$ std olarak raporlanmıştır. Dış katların eğitim kümeleri büyük ölçüde örtüştüğü için sıradan t aralığı fazla dar kalır; \%95 güven aralıkları ve ikili karşılaştırmalar bu yüzden Nadeau--Bengio düzeltmeli t ile hesaplanmıştır~\cite{nadeau2003}. Ayrıca Friedman ve Wilcoxon işaretli sıra testleri~\cite{demsar2006} uygulanmış, çoklu karşılaştırmalar Holm yöntemiyle düzeltilmiştir. 38/34 bölmede modeller kesin McNemar testiyle karşılaştırılmıştır. Deneyler Python 3.12, scikit-learn 1.5.1, PyTorch 2.5.1 ve TabPFN 2.0.9 ile çalıştırılmış, TabPFN için bir RTX 2070 SUPER GPU kullanılmıştır.
 
 % =====================================================================
-\section{Sonuçlar}  % ~1,75 sayfa
+\section{Sonuçlar}\label{sec:sonuc}  % ~1,75 sayfa
 \subsection{Golub: Sabit Bölme ve Nested CV}
 \todo{Tablo~\ref{tab:golub}: 3 ana + 2 bonus + taban çizgileri; 38/34 ile nested farkı; istatistiksel
 test sonuçları (fark anlamsız). Kaynak: model §3, §4, §6, §16, §18.}
@@ -258,9 +288,8 @@ kullanılmıştır. Tüm sayılar depodaki kodun çıktısıdır; içerik yazar 
 Ayrıntılı beyan Ek A'dadır.
 
 % =====================================================================
-% Kaynaklar: ara rapordaki 23 kaynak (DOI'leri doğrulanmış). Finalde eklenecekler (her biri DOI ile
-% doğrulandıktan sonra): Andersson 2007 (GSE7186), Nadeau & Bengio 2003, Demšar 2006, Zou & Hastie 2005,
-% Breiman 2001, Cortes & Vapnik 1995, Bergstra & Bengio 2012, Pedregosa 2011, Benjamini & Hochberg 1995.
+% Kaynaklar: ara rapordaki 23 kaynak + finalde eklenen 9 kaynak (DOI'ler Crossref'ten, JMLR bağlantıları
+% jmlr.org'dan doğrulandı).
 \begin{hyphenrules}{english}
 \begin{thebibliography}{99}
 \bibitem{golub1999} T. R. Golub \textit{et al.}, ``Molecular classification of cancer: Class discovery and class prediction by gene expression monitoring,'' \textit{Science}, vol. 286, no. 5439, pp. 531--537, 1999, doi: \url{10.1126/science.286.5439.531}.
@@ -286,6 +315,15 @@ Ayrıntılı beyan Ek A'dadır.
 \bibitem{chen2024} Y. Chen and J. Zou, ``Simple and effective embedding model for single-cell biology built from ChatGPT,'' \textit{Nat. Biomed. Eng.}, vol. 9, pp. 483--493, 2025, doi: \url{10.1038/s41551-024-01284-6}.
 \bibitem{hollmann2025} N. Hollmann \textit{et al.}, ``Accurate predictions on small data with a tabular foundation model,'' \textit{Nature}, vol. 637, no. 8045, pp. 319--326, 2025, doi: \url{10.1038/s41586-024-08328-6}.
 \bibitem{zhou2025} S. Zhou, V. Agarwal, A. Gopinath, and T. Kassis, ``The limitations of TabPFN for high-dimensional RNA-seq analysis,'' \textit{bioRxiv} (ön baskı), 2025, doi: \url{10.1101/2025.08.15.670537}.
+\bibitem{andersson2007} A. Andersson \textit{et al.}, ``Microarray-based classification of a consecutive series of 121 childhood acute leukemias: Prediction of leukemic and genetic subtype as well as of minimal residual disease status,'' \textit{Leukemia}, vol. 21, no. 6, pp. 1198--1203, 2007, doi: \url{10.1038/sj.leu.2404688}.
+\bibitem{benjamini1995} Y. Benjamini and Y. Hochberg, ``Controlling the false discovery rate: A practical and powerful approach to multiple testing,'' \textit{J. Roy. Stat. Soc. B}, vol. 57, no. 1, pp. 289--300, 1995, doi: \url{10.1111/j.2517-6161.1995.tb02031.x}.
+\bibitem{pedregosa2011} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011. [Online]. Available: \url{https://jmlr.org/papers/v12/pedregosa11a.html}
+\bibitem{zou2005} H. Zou and T. Hastie, ``Regularization and variable selection via the elastic net,'' \textit{J. Roy. Stat. Soc. B}, vol. 67, no. 2, pp. 301--320, 2005, doi: \url{10.1111/j.1467-9868.2005.00503.x}.
+\bibitem{cortes1995} C. Cortes and V. Vapnik, ``Support-vector networks,'' \textit{Mach. Learn.}, vol. 20, no. 3, pp. 273--297, 1995, doi: \url{10.1007/BF00994018}.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001, doi: \url{10.1023/A:1010933404324}.
+\bibitem{bergstra2012} J. Bergstra and Y. Bengio, ``Random search for hyper-parameter optimization,'' \textit{J. Mach. Learn. Res.}, vol. 13, pp. 281--305, 2012. [Online]. Available: \url{https://jmlr.org/papers/v13/bergstra12a.html}
+\bibitem{nadeau2003} C. Nadeau and Y. Bengio, ``Inference for the generalization error,'' \textit{Mach. Learn.}, vol. 52, no. 3, pp. 239--281, 2003, doi: \url{10.1023/A:1024068626366}.
+\bibitem{demsar2006} J. Demšar, ``Statistical comparisons of classifiers over multiple data sets,'' \textit{J. Mach. Learn. Res.}, vol. 7, pp. 1--30, 2006. [Online]. Available: \url{https://jmlr.org/papers/v7/demsar06a.html}
 \end{thebibliography}
 \end{hyphenrules}
 
