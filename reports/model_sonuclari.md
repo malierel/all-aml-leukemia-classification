@@ -536,7 +536,7 @@ Hata oranı ile göstergeler arasında Spearman korelasyonu (72 hasta):
 | Gösterge | ρ | p |
 |---|---|---|
 | Present oranı | 0,102 | 0,395 |
-| |log2 medyan − tipik| | 0,142 | 0,233 |
+| Ölçek sapması (log2 medyanın tipikten mutlak farkı) | 0,142 | 0,233 |
 | Marj | -0,099 | 0,409 |
 
 MILE: 1210 / 1292 hasta hiç yanlış değil; 19 hasta yarıdan fazla yanlış; 5 hasta hep yanlış.

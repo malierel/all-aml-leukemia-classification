@@ -75,6 +75,14 @@ python scripts/run_models.py --force
 
 Sıfırdan çalıştırma uzun sürüyor; en uzun parçalar MILE nested CV (1.292 hasta), bonus modeller ve GSE7186'daki KNN imputasyon ablasyonu.
 
+Rapora sığmayan bütün tabloları tek bir ek materyal PDF'inde topluyorum:
+
+```bash
+python scripts/make_supplement.py
+```
+
+Bu betik hiçbir sayı hesaplamıyor; `eda_sonuclari.md` ve `model_sonuclari.md` dosyalarını LaTeX'e çevirip `reports/ek_materyal.tex` ve (pdflatex kuruluysa) `reports/ek_materyal.pdf` dosyalarını üretiyor. Böylece ek materyaldeki sayılar kodun çıktısıyla birebir aynı kalıyor.
+
 ## Deney protokolü
 
 - **Sızıntısız pipeline** (`src/pipeline.py`): kırpma + log2 → ifade filtresi → ölçekleme → Welch t-testi ile k gen → model. Veriden bir şey öğrenen her adım sklearn `Pipeline` içinde ve yalnızca eğitim katında `fit` ediliyor. GSE7186'da baştaki adım eksik değer doldurma, kırpma ve log yok (veri zaten log oranı).
@@ -102,6 +110,7 @@ Kod dosyaları:
 | Hasta ve alt sınıf bazında hata analizi | `src/error_analysis.py` |
 | B4: GSE7186 yükleme, prob → gen eşlemesi, EDA | `src/load_gse7186.py`, `src/eda_gse7186.py` |
 | Tablolar ve şekiller | `src/model_report.py`, `src/model_plots.py` |
+| Ek materyal (md → LaTeX) | `src/supplement.py`, `scripts/make_supplement.py` |
 
 EDA adımları:
 

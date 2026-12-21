@@ -241,7 +241,7 @@ def section_errors():
               f"marjı negatif hastalar: {', '.join(str(i) for i in d.index[d.margin < 0])}.", "",
               "Hata oranı ile göstergeler arasında Spearman korelasyonu (72 hasta):", "",
               "| Gösterge | ρ | p |", "|---|---|---|"]
-    lab = {"present": "Present oranı", "scale_dev": "|log2 medyan − tipik|", "margin": "Marj"}
+    lab = {"present": "Present oranı", "scale_dev": "Ölçek sapması (log2 medyanın tipikten mutlak farkı)", "margin": "Marj"}
     lines += [f"| {lab[k]} | {tr_num(r, 3)} | {p_fmt(p)} |" for k, (r, p) in cor.items()]
     lines += ["", f"MILE: {int((mo.n_err == 0).sum())} / {len(mo)} hasta hiç yanlış değil; "
               f"{int((mo.err_rate > 0.5).sum())} hasta yarıdan fazla yanlış; {int((mo.err_rate == 1).sum())} hasta hep yanlış.", "",
