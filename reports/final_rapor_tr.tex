@@ -1,0 +1,265 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts % \thanks ile ilk sayfaya dipnot koyabilmek için
+% --- Paketler (ara raporla aynı) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english,turkish]{babel} % english: kaynakçadaki İngilizce başlıklar doğru hecelensin diye
+\AtBeginDocument{\shorthandoff{=}} % babel-turkish "=" işaretini aktif yapar; tablolarda ve enumitem ayarlarında sorun çıkmasın
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../figures/}} % Şekiller önce figures/ (Overleaf), bulunamazsa ../figures/ (yerel)
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+% =====================================================================
+% FİNAL RAPORU (TR) — İSKELET
+% Sayfa sınırı: kaynaklar dahil en fazla 6 sayfa (yönerge Bölüm 5).
+% Sayfa bütçesi (yönerge önerisi): Giriş + Related Work ~1,25 · Datasets ~0,75 · Methods ~1 ·
+%   Results ~1,75 · Discussion + Conclusion ~0,5 · References ~0,75
+% Her sayı reports/eda_sonuclari.md veya reports/model_sonuclari.md içinden gelir; metne girerken
+% yanına hangi bölümden geldiği yorum olarak yazılır (ör. % model §4).
+% Ayrıntılı tablolar: reports/ek_materyal.pdf (metinde "Ek Materyal §n").
+% =====================================================================
+
+\begin{document}
+
+\title{ALL/AML Lösemi Alt Tip Sınıflandırmasında Sızıntısız İç İçe Doğrulama: Üç Veri Seti, Beş Yöntem
+\thanks{Tanıtım videosu: \todo{video URL}. Kod deposu: \url{https://github.com/malierel/all-aml-leukemia-classification}}}
+
+\author{\IEEEauthorblockN{Mehmet Ali Erel}
+\IEEEauthorblockA{Öğrenci No: 503020260086\\
+Makine Öğrenmesi ve Anomali Tespiti}}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{abstract}
+\todo{150--200 kelime. Problem; üç veri seti (Golub 72, MILE 1.292, GSE7186 121); sızıntısız pipeline ve
+5$\times$5 nested CV; 3 ana yöntem + 2 bonus; ana sonuçlar (BalAcc aralıkları, yöntemler arası farkın
+anlamsızlığı); aktarım sonuçları; en önemli beklenmedik bulgu. En son yazılacak.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+\todo{4--6 terim: gen ifadesi, lösemi sınıflandırması, iç içe çapraz doğrulama, veri sızıntısı, öznitelik seçimi, TabPFN}
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Giriş}  % ~0,5 sayfa
+\todo{Problem ve motivasyon (ara rapordan kısaltılarak). ALL/AML ayrımının klinik önemi; $p \gg n$;
+literatürdeki \%100 doğruluk iddiaları ve seçim yanlılığı.}
+
+\textbf{Araştırma soruları:} \todo{AS1--AS3 (ara rapordaki üç soru), finalde AS4: sonuçlar üçüncü ve
+farklı teknolojili (cDNA) bir veri setinde de geçerli mi?}
+
+\textbf{Katkılar:}
+\begin{itemize}[leftmargin=*]
+  \item \todo{Sızıntısız pipeline + sızıntı kanıtı (rastgele etiket testi: model §1)}
+  \item \todo{Üç veri setinde aynı protokol (5$\times$5 nested CV, 5 seed) ve 38/34 karşılaştırması}
+  \item \todo{Kapsamlı ablasyon: ön işleme, $k$, seçici türü, arama yöntemi, iç seçim ölçütü, imputasyon}
+  \item \todo{Bonus: MLP ve TabPFN v2 aynı katlarla; hasta düzeyinde hata analizi}
+\end{itemize}
+
+% =====================================================================
+\section{İlgili Çalışmalar}  % ~0,75 sayfa
+\todo{Ara rapordaki literatürün sentezi: temel çalışmalar ve doğrulama, son dönem (hibrit seçim, DL,
+TabPFN), boşluk. Tablo~\ref{tab:lit} ara rapordaki özet tablonun kısaltılmış hali; son satıra bu çalışma eklenir.}
+
+\begin{table*}[t]
+\caption{Golub verisini kullanan çalışmaların özeti ve bu çalışma}
+\label{tab:lit}
+\centering
+\scriptsize
+\todo{Ara rapordaki Tablo II (8 çalışma) + ``Bu çalışma'' satırı}
+\end{table*}
+
+% =====================================================================
+\section{Veri Setleri}  % ~0,75 sayfa
+\todo{Golub (Kaggle/CC0, Hu6800, 72 = 38/34, 47/25); MILE (GSE13159, GPL570, 1.292, 750/542);
+GSE7186 (Andersson 2007, GPL4861 cDNA, iki kanallı log oran, 121 = 98/23, \%7,19 eksik).
+Biyolojik bağlam (kemik iliği/periferik kan, alt tipler), uyumlaştırma (prob$\to$gen, ortak gen sayıları
+4.975 ve 3.356), batch/platform farkları. Kaynak: EDA §1--10.}
+
+\begin{table}[htbp]
+\caption{Veri setleri}
+\label{tab:veri}
+\centering
+\scriptsize
+\todo{veri seti · kaynak · platform · $n$ · $p$ · sınıflar · dağılım · ölçek/eksik}
+\end{table}
+
+% =====================================================================
+\section{Yöntem}  % ~1 sayfa
+\subsection{Sızıntısız Pipeline}
+\todo{Şekil~\ref{fig:pipeline} üzerinden adımlar; her öğrenen adımın yalnızca eğitim katında fit edilmesi;
+veri setine göre farklılıklar (kırpma yalnız Golub, imputasyon yalnız GSE7186); sınıf ağırlıkları.}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig01_pipeline.pdf}
+\caption{Sızıntısız pipeline ve iç içe çapraz doğrulama. Kesikli çerçevedeki adımlar yalnızca eğitim
+katında öğrenilir; test katı hiçbir öğrenme adımına girmez.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Yöntemler ve Hiperparametre Arama}
+\todo{Elastic-Net LR, SVM (doğrusal/RBF), Rastgele Orman; arama uzayı tablosu; Grid Search (Randomized
+ile karşılaştırma ablasyonda); iç seçim kuralı BalAcc$\to$AUC ve gerekçesi.}
+
+\begin{table}[htbp]
+\caption{Arama uzayları (parametre · aralık · ölçek · en sık seçilen değer)}
+\label{tab:arama}
+\centering
+\scriptsize
+\todo{model §2 ve §4 ``en sık seçilen ayarlar''}
+\end{table}
+
+\subsection{Bonus Modeller}
+\todo{B1: MLP (dropout, weight decay, erken durdurma iç katta, 1000 epoch sınırı); B2: TabPFN v2
+(öznitelik sınırı nedeniyle $k \le 500$, GPU). Aynı dış katlar.}
+
+\subsection{Doğrulama, Metrikler ve İstatistik}
+\todo{(a) 38/34 sabit bölme, test seti bir kez; (b) 72 hastada 5$\times$5 nested CV, seed 42--46;
+MILE ve GSE7186'da aynı protokol; aktarım deneyleri (veri seti içi z-skor). 7 metrik, ortalama $\pm$ std,
+Nadeau--Bengio düzeltmeli \%95 Gİ; düzeltmeli t, Friedman, Wilcoxon, Holm; 38/34'te McNemar.
+Yazılım ve donanım: Python 3.12, scikit-learn 1.5.1, PyTorch 2.5.1, TabPFN 2.0.9, RTX 2070 SUPER.}
+
+% =====================================================================
+\section{Sonuçlar}  % ~1,75 sayfa
+\subsection{Golub: Sabit Bölme ve Nested CV}
+\todo{Tablo~\ref{tab:golub}: 3 ana + 2 bonus + taban çizgileri; 38/34 ile nested farkı; istatistiksel
+test sonuçları (fark anlamsız). Kaynak: model §3, §4, §6, §16, §18.}
+
+\begin{table*}[t]
+\caption{Golub sonuçları: 38/34 sabit bölme ve 5$\times$5 nested CV (ortalama $\pm$ std [\%95 Gİ])}
+\label{tab:golub}
+\centering
+\scriptsize
+\todo{Yöntem · protokol · Acc · BalAcc · Prec · Rec · Spec · F1 · AUC; en iyi değerler kalın}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig20_tum_yontemler.pdf}
+\caption{\todo{Golub ve MILE'da beş yöntemin 25 dış kattaki dengeli doğruluk ve AUC dağılımı.}}
+\label{fig:kutu}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig10_roc_pr.pdf}
+\caption{\todo{Golub nested CV ROC ve PR eğrileri.}}
+\label{fig:roc}
+\end{figure}
+
+\subsection{MILE ve GSE7186}
+\todo{Aynı tablo yapısı (Tablo~\ref{tab:dis}); MILE'da RF'nin yeri; GSE7186'da LR/SVM; aktarım
+(Golub$\to$MILE, MILE$\to$Golub, Golub/MILE$\to$GSE7186) ve eşik kayması. Kaynak: model §13--15, §19.}
+
+\begin{table}[htbp]
+\caption{MILE ve GSE7186 nested CV ile aktarım sonuçları (BalAcc / AUC)}
+\label{tab:dis}
+\centering
+\scriptsize
+\todo{veri seti · yöntem · BalAcc · AUC; aktarım satırları}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig19_aktarim.pdf}
+\caption{\todo{Veri setleri arası aktarım.}}
+\label{fig:aktarim}
+\end{figure}
+
+\subsection{Ablasyon}
+\todo{Tek tablo (Tablo~\ref{tab:ablasyon}): ön işleme adımları, $k$ eğrisi (Şekil~\ref{fig:k}), seçici türü,
+Grid/Randomized, iç seçim ölçütü (SVM'de 0,768 çöküşü), imputasyon. Kaynak: model §5, §8, §9, §9b, §9c, §19b.}
+
+\begin{table}[htbp]
+\caption{Ablasyon özeti (Golub nested CV, BalAcc)}
+\label{tab:ablasyon}
+\centering
+\scriptsize
+\todo{ablasyon · varyant · LR · SVM · RF · en küçük $p$}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig12_k_egrisi.pdf}
+\caption{\todo{Seçilen gen sayısı $k$ ile performans.}}
+\label{fig:k}
+\end{figure}
+
+\subsection{Yorumlanabilirlik, Hata Analizi ve Hesaplama Maliyeti}
+\todo{En önemli genler ve Golub'un 50 gen listesiyle örtüşme (Şekil~\ref{fig:onem}); gen seçim
+kararlılığı; hasta 66 ve 67; MILE'da t(8;14) alt sınıfı (Şekil~\ref{fig:hata}); yöntemlerin süreleri.
+Kaynak: model §11, §12, §17 ve süre tabloları.}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig15_gen_onemi.pdf}
+\caption{\todo{En önemli genler.}}
+\label{fig:onem}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig22_hata_analizi.pdf}
+\caption{\todo{Hasta ve alt sınıf düzeyinde hata analizi.}}
+\label{fig:hata}
+\end{figure}
+
+% =====================================================================
+\section{Tartışma}  % ~0,35 sayfa
+\todo{Hangi yöntem neden (farklar istatistiksel olarak anlamsız; RF'nin AML duyarlılığı);
+38/34 ile nested CV farkı; veri setleri arası tutarlılık; literatürle karşılaştırma (\%100 iddiaları);
+DL ve TabPFN'in yeri (Grinsztajn); sınırlılıklar (küçük örneklem, batch, eşik kayması, sonuçtan sonra
+değişen iki karar ve ablasyonları).}
+
+\section{Sonuç ve Gelecek Çalışmalar}  % ~0,15 sayfa
+\todo{AS1--AS4'e kısa cevaplar; gelecek: eşik kalibrasyonu, RNA-seq, daha fazla alt tip.}
+
+\section*{Teşekkür}
+Kodun ve metnin hazırlanmasında Claude Code (Claude Opus 5.5), literatür okumasında Google NotebookLM
+kullanılmıştır. Tüm sayılar depodaki kodun çıktısıdır; içerik yazar tarafından doğrulanmıştır.
+Ayrıntılı beyan Ek A'dadır.
+
+% =====================================================================
+% Kaynaklar: ara rapordaki 23 kaynak (DOI'leri doğrulanmış). Finalde eklenecekler (her biri DOI ile
+% doğrulandıktan sonra): Andersson 2007 (GSE7186), Nadeau & Bengio 2003, Demšar 2006, Zou & Hastie 2005,
+% Breiman 2001, Cortes & Vapnik 1995, Bergstra & Bengio 2012, Pedregosa 2011, Benjamini & Hochberg 1995.
+\begin{hyphenrules}{english}
+\begin{thebibliography}{99}
+\bibitem{golub1999} T. R. Golub \textit{et al.}, ``Molecular classification of cancer: Class discovery and class prediction by gene expression monitoring,'' \textit{Science}, vol. 286, no. 5439, pp. 531--537, 1999, doi: \url{10.1126/science.286.5439.531}.
+\bibitem{furey2000} T. S. Furey \textit{et al.}, ``Support vector machine classification and validation of cancer tissue samples using microarray expression data,'' \textit{Bioinformatics}, vol. 16, no. 10, pp. 906--914, 2000, doi: \url{10.1093/bioinformatics/16.10.906}.
+\bibitem{guyon2002} I. Guyon, J. Weston, S. Barnhill, and V. Vapnik, ``Gene selection for cancer classification using support vector machines,'' \textit{Mach. Learn.}, vol. 46, pp. 389--422, 2002, doi: \url{10.1023/A:1012487302797}.
+\bibitem{dudoit2002} S. Dudoit, J. Fridlyand, and T. P. Speed, ``Comparison of discrimination methods for the classification of tumors using gene expression data,'' \textit{J. Amer. Stat. Assoc.}, vol. 97, no. 457, pp. 77--87, 2002, doi: \url{10.1198/016214502753479248}.
+\bibitem{ambroise2002} C. Ambroise and G. J. McLachlan, ``Selection bias in gene extraction on the basis of microarray gene-expression data,'' \textit{Proc. Natl. Acad. Sci. USA}, vol. 99, no. 10, pp. 6562--6566, 2002, doi: \url{10.1073/pnas.102102699}.
+\bibitem{saeys2007} Y. Saeys, I. Inza, and P. Larrañaga, ``A review of feature selection techniques in bioinformatics,'' \textit{Bioinformatics}, vol. 23, no. 19, pp. 2507--2517, 2007, doi: \url{10.1093/bioinformatics/btm344}.
+\bibitem{diaz2006} R. Díaz-Uriarte and S. Alvarez de Andrés, ``Gene selection and classification of microarray data using random forest,'' \textit{BMC Bioinformatics}, vol. 7, art. 3, 2006, doi: \url{10.1186/1471-2105-7-3}.
+\bibitem{varma2006} S. Varma and R. Simon, ``Bias in error estimation when using cross-validation for model selection,'' \textit{BMC Bioinformatics}, vol. 7, art. 91, 2006, doi: \url{10.1186/1471-2105-7-91}.
+\bibitem{kapoor2023} S. Kapoor and A. Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol. 4, no. 9, art. 100804, 2023, doi: \url{10.1016/j.patter.2023.100804}.
+\bibitem{haferlach2010} T. Haferlach \textit{et al.}, ``Clinical utility of microarray-based gene expression profiling in the diagnosis and subclassification of leukemia: Report from the International Microarray Innovations in Leukemia Study Group,'' \textit{J. Clin. Oncol.}, vol. 28, no. 15, pp. 2529--2537, 2010, doi: \url{10.1200/JCO.2009.23.4732}.
+\bibitem{kohlmann2008} A. Kohlmann \textit{et al.}, ``An international standardization programme towards the application of gene expression profiling in routine leukaemia diagnostics: The Microarray Innovations in LEukemia study prephase,'' \textit{Br. J. Haematol.}, vol. 142, no. 5, pp. 802--807, 2008, doi: \url{10.1111/j.1365-2141.2008.07261.x}.
+\bibitem{armstrong2002} S. A. Armstrong \textit{et al.}, ``MLL translocations specify a distinct gene expression profile that distinguishes a unique leukemia,'' \textit{Nat. Genet.}, vol. 30, no. 1, pp. 41--47, 2002, doi: \url{10.1038/ng765}.
+\bibitem{almazrua2022} H. AlMazrua and H. Alshamlan, ``A comprehensive survey of recent hybrid feature selection methods in cancer microarray gene expression data,'' \textit{IEEE Access}, vol. 10, pp. 71427--71449, 2022, doi: \url{10.1109/ACCESS.2022.3185226}.
+\bibitem{elemam2022} T. Elemam and M. Elshrkawey, ``A highly discriminative hybrid feature selection algorithm for cancer diagnosis,'' \textit{Sci. World J.}, vol. 2022, art. 1056490, 2022, doi: \url{10.1155/2022/1056490}.
+\bibitem{grinsztajn2022} L. Grinsztajn, E. Oyallon, and G. Varoquaux, ``Why do tree-based models still outperform deep learning on typical tabular data?,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS), Datasets and Benchmarks Track}, vol. 35, 2022, pp. 507--520, doi: \url{10.52202/068431-0037}.
+\bibitem{osama2023} S. Osama, H. Shaban, and A. A. Ali, ``Gene reduction and machine learning algorithms for cancer classification based on microarray gene expression data: A comprehensive review,'' \textit{Expert Syst. Appl.}, vol. 213, art. 118946, 2023, doi: \url{10.1016/j.eswa.2022.118946}.
+\bibitem{alharbi2023} F. Alharbi and A. Vakanski, ``Machine learning methods for cancer classification using gene expression data: A review,'' \textit{Bioengineering}, vol. 10, no. 2, art. 173, 2023, doi: \url{10.3390/bioengineering10020173}.
+\bibitem{ilyas2023} M. Ilyas, K. M. Aamir, S. Manzoor, and M. Deriche, ``Linear programming based computational technique for leukemia classification using gene expression profile,'' \textit{PLOS ONE}, vol. 18, no. 10, art. e0292172, 2023, doi: \url{10.1371/journal.pone.0292172}.
+\bibitem{mallick2023} P. K. Mallick \textit{et al.}, ``Convergent learning--based model for leukemia classification from gene expression,'' \textit{Pers. Ubiquitous Comput.}, vol. 27, pp. 1103--1110, 2023, doi: \url{10.1007/s00779-020-01467-3}.
+\bibitem{yaqoob2024} A. Yaqoob \textit{et al.}, ``Optimizing cancer classification: A hybrid RDO-XGBoost approach for feature selection and predictive insights,'' \textit{Cancer Immunol. Immunother.}, vol. 73, no. 12, art. 261, 2024, doi: \url{10.1007/s00262-024-03843-x}.
+\bibitem{chen2024} Y. Chen and J. Zou, ``Simple and effective embedding model for single-cell biology built from ChatGPT,'' \textit{Nat. Biomed. Eng.}, vol. 9, pp. 483--493, 2025, doi: \url{10.1038/s41551-024-01284-6}.
+\bibitem{hollmann2025} N. Hollmann \textit{et al.}, ``Accurate predictions on small data with a tabular foundation model,'' \textit{Nature}, vol. 637, no. 8045, pp. 319--326, 2025, doi: \url{10.1038/s41586-024-08328-6}.
+\bibitem{zhou2025} S. Zhou, V. Agarwal, A. Gopinath, and T. Kassis, ``The limitations of TabPFN for high-dimensional RNA-seq analysis,'' \textit{bioRxiv} (ön baskı), 2025, doi: \url{10.1101/2025.08.15.670537}.
+\end{thebibliography}
+\end{hyphenrules}
+
+\end{document}
