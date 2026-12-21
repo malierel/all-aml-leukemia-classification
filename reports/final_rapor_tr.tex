@@ -52,32 +52,59 @@ anlamsızlığı); aktarım sonuçları; en önemli beklenmedik bulgu. En son ya
 
 % =====================================================================
 \section{Giriş}  % ~0,5 sayfa
-\todo{Problem ve motivasyon (ara rapordan kısaltılarak). ALL/AML ayrımının klinik önemi; $p \gg n$;
-literatürdeki \%100 doğruluk iddiaları ve seçim yanlılığı.}
+Akut lösemiler, lenfoid öncül hücrelerden gelişen akut lenfoblastik lösemi (ALL) ve miyeloid öncül hücrelerden gelişen akut miyeloid lösemi (AML) olarak iki ana gruba ayrılır. İki alt tipin kemoterapi rejimleri farklı olduğundan yanlış sınıflandırma hem tedavi başarısını düşürür hem de gereksiz toksisiteye yol açar~\cite{golub1999}. Rutin tanıda morfoloji, immünofenotipleme ve sitogenetik birlikte yorumlanır. Gen ifadesi profili ise aynı ayrımı tek bir moleküler ölçümle yapma imkânı verir~\cite{golub1999,haferlach2010}.
 
-\textbf{Araştırma soruları:} \todo{AS1--AS3 (ara rapordaki üç soru), finalde AS4: sonuçlar üçüncü ve
-farklı teknolojili (cDNA) bir veri setinde de geçerli mi?}
+Mikrodizi verisinde öznitelik sayısı örnek sayısını kat kat aşar ($p \gg n$): Golub verisinde 72 hastaya karşılık 7.129 prob vardır~\cite{golub1999}. Bu yüzden öznitelik seçimi kaçınılmazdır~\cite{saeys2007}. Seçim doğrulama döngüsünün dışında yapıldığında ise test hastalarının bilgisi modele sızar ve hata olduğundan düşük görünür~\cite{ambroise2002,varma2006}. Golub verisinde \%100'e yakın doğruluk bildiren son dönem çalışmaların bir kısmında bu risk açıkça görülür (Bölüm~\ref{sec:lit}).
+
+\textbf{Araştırma soruları:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{AS1:} Öznitelik seçimi ve hiperparametre ayarı iç içe çapraz doğrulamaya (nested CV) alındığında ölçülen performans, literatürde sık bildirilen \%100 doğruluktan anlamlı ölçüde düşük müdür?
+  \item \textbf{AS2:} Golub verisinde eğitilen modellerin performansı, farklı platformda (HG-U133 Plus 2.0) üretilmiş bağımsız MILE verisinde korunur mu?
+  \item \textbf{AS3:} Sınıf dengesizliği (\%65 ALL / \%35 AML) altında doğruluk, dengeli doğruluk ve ROC-AUC yöntemleri farklı sıralar mı?
+  \item \textbf{AS4:} Bulgular, farklı bir teknolojiyle (iki kanallı cDNA) ölçülmüş üçüncü bir veri setinde de geçerli midir?
+\end{itemize}
 
 \textbf{Katkılar:}
 \begin{itemize}[leftmargin=*]
-  \item \todo{Sızıntısız pipeline + sızıntı kanıtı (rastgele etiket testi: model §1)}
-  \item \todo{Üç veri setinde aynı protokol (5$\times$5 nested CV, 5 seed) ve 38/34 karşılaştırması}
-  \item \todo{Kapsamlı ablasyon: ön işleme, $k$, seçici türü, arama yöntemi, iç seçim ölçütü, imputasyon}
-  \item \todo{Bonus: MLP ve TabPFN v2 aynı katlarla; hasta düzeyinde hata analizi}
+  \item Öğrenen her adımı eğitim katında tutan bir pipeline ve sızıntısız olduğunun kanıtı: Rastgele etiketlerde doğru pipeline 0,418 ROC-AUC verirken genleri 72 hastanın tümünde seçen yol 0,911 vermiştir. % model §1
+  \item Üç veri setinde (Golub, MILE, GSE7186) aynı 5$\times$5 nested CV protokolü ve Golub'da ayrıca 38/34 sabit bölme. Üç ana yöntem ile iki bonus model (MLP, TabPFN~v2) aynı dış katlarla değerlendirilmiştir.
+  \item Ön işleme adımları, gen sayısı $k$, seçici türü, arama yöntemi, iç seçim ölçütü ve eksik değer doldurma için ablasyonlar.
+  \item Hasta ve alt sınıf düzeyinde hata analizi ile Golub'un ağırlıklı oylama yöntemini de içeren taban çizgileri.
 \end{itemize}
 
 % =====================================================================
-\section{İlgili Çalışmalar}  % ~0,75 sayfa
-\todo{Ara rapordaki literatürün sentezi: temel çalışmalar ve doğrulama, son dönem (hibrit seçim, DL,
-TabPFN), boşluk. Tablo~\ref{tab:lit} ara rapordaki özet tablonun kısaltılmış hali; son satıra bu çalışma eklenir.}
+\section{İlgili Çalışmalar}\label{sec:lit}  % ~0,75 sayfa
+Golub ve ark.~\cite{golub1999} sinyal-gürültü oranıyla seçilen 50 gen ve ağırlıklı oylamayla ALL/AML ayrımını yapmış, etiketsiz kümelemenin de iki sınıfı ayırdığını göstermiştir. Ardından destek vektör makineleri (SVM)~\cite{furey2000} ve SVM-RFE ile gömülü gen seçimi~\cite{guyon2002} öne çıkmıştır. Dudoit ve ark.~\cite{dudoit2002} DLDA ve k-NN gibi basit yöntemlerin geri kalmadığını, Díaz-Uriarte ve Alvarez de Andrés~\cite{diaz2006} rastgele ormanların (RF) rekabetçi olduğunu bulmuştur. Öznitelik seçimi yöntemleri filtre, sarmalayıcı ve gömülü olmak üzere üç grupta toplanır~\cite{saeys2007}.
+
+Doğrulama tarafında iki çalışma bu projenin çıkış noktasıdır. Ambroise ve McLachlan~\cite{ambroise2002}, genleri tüm veride seçip ardından çapraz doğrulama yapmanın hatayı olduğundan düşük gösterdiğini Golub verisinde göstermiş; seçimi dış döngüye taşıyınca hatayı yaklaşık \%5 bulmuştur. Varma ve Simon~\cite{varma2006} hiperparametre seçimi aynı CV içinde yapıldığında yanlılığın sürdüğünü, nested CV'nin ise gerçek hatayı neredeyse yansız tahmin ettiğini göstermiştir. Kapoor ve Narayanan~\cite{kapoor2023} sızıntının bugün de 17 bilim alanında yaygın olduğunu raporlamıştır.
+
+Son beş yılda metasezgisel ve hibrit öznitelik seçimi yöntemleri öne çıkmıştır~\cite{almazrua2022,elemam2022,osama2023,yaqoob2024}. Ilyas ve ark.~\cite{ilyas2023} GSE9476 lösemi verisinde 25 genle \%98,44 doğruluk bildirmiş, derin öğrenme modelleri de önerilmiştir~\cite{mallick2023,alharbi2023}. Ne var ki tablo verisinde ağaç tabanlı modeller derin modelleri çoğu zaman geride bırakır~\cite{grinsztajn2022}. Transformer tabanlı TabPFN~\cite{hollmann2025} küçük örneklemde güçlüdür, ancak yaklaşık 500 öznitelik sınırı yüzünden gen ifadesinde önce öznitelik seçimi gerektirir~\cite{zhou2025}. GenePT~\cite{chen2024} gen açıklamalarının LLM gömmelerinden bir temsil üretir. MILE çalışması~\cite{kohlmann2008,haferlach2010} gen ifadesi profilinin çok merkezli, standart bir tanı aracı olabileceğini göstermiş; Armstrong ve ark.~\cite{armstrong2002} MLL translokasyonlu lösemilerin ayrı bir ifade profili taşıdığını bulmuştur.
 
 \begin{table*}[t]
-\caption{Golub verisini kullanan çalışmaların özeti ve bu çalışma}
+\caption{Golub verisini kullanan çalışmaların özeti ve bu çalışma (tüm çalışmalarda veri: Golub, 72 hasta)}
 \label{tab:lit}
 \centering
 \scriptsize
-\todo{Ara rapordaki Tablo II (8 çalışma) + ``Bu çalışma'' satırı}
+\begin{tabularx}{\textwidth}{@{}l L l L l L L@{}}
+\toprule
+Yazar/Yıl & Ön işleme / öznitelik seçimi & Yöntem & Doğrulama & Seçim CV içinde mi? & En iyi sonuç & Not \\
+\midrule
+Golub 1999~\cite{golub1999} & SNR, 50 gen & Ağırlıklı oylama & LOOCV + 38/34 test & İçinde & 34 testin 29'unda kesin tahmin, tamamı doğru & 5 örnek belirsiz \\
+Guyon 2002~\cite{guyon2002} & Standardizasyon; SVM-RFE, 2--16 gen & Doğrusal SVM & LOOCV + test & Dışında & 8--16 genle test hatası 0 & Seçim yanlılığı riski \\
+Ambroise 2002~\cite{ambroise2002} & SVM-RFE, SFS & SVM, FLD & Dış 10-kat CV, .632+ & İçinde & $\sim$\%5 hata & Yanlılık düzeltmesi \\
+Dudoit 2002~\cite{dudoit2002} & Kırpma 100--16.000, log$_{10}$; BW, 40 gen & DLDA, k-NN, CART vb. & 2:1 bölme $\times$200 & İçinde & Medyan 1 test hatası & Basit yöntemler yeterli \\
+Díaz-Uriarte 2006~\cite{diaz2006} & Filtre yok; RF önem skoru, 2 gen & RF & .632+ bootstrap & İçinde & .632+ hata 0,075 & Gen listesi kararsız \\
+Elemam 2022~\cite{elemam2022} & $\chi^2$, F, MI + SFS, 5 gen & SVM, KNN, DT, RF & 10-kat CV & Kısmen dışında & \%100 & Yalnızca doğruluk \\
+Mallick 2023~\cite{mallick2023} & Seçim yok & 5 katmanlı DNN & 80/20 sabit bölme & Uygulanamaz & \%98,2--100 & $\sim$15 test örneği \\
+Yaqoob 2024~\cite{yaqoob2024} & RDO, 4--14 gen & XGBoost & 3-kat CV, LOOCV & Dışında & \%99,87--100 & Örnek sayısında iç tutarsızlık \\
+\midrule
+\textbf{Bu çalışma} & Kırpma 20--16.000, log$_2$, ifade filtresi, z-skor; Welch, $k$ iç döngüde & EN-LR, SVM, RF (+ MLP, TabPFN) & 38/34 + 5$\times$5 nested CV, 5 seed & İçinde & Nested BalAcc 0,945--0,961, AUC 0,991--0,995 & MILE ve GSE7186'da aynı protokol \\
+\bottomrule
+\end{tabularx}
 \end{table*}
+% "Bu çalışma" sayıları: model §4 (Golub nested CV, üç ana yöntem)
+
+Tablo~\ref{tab:lit}'deki çalışmaların çoğu Golub verisinde \%95--100 doğruluk bildirir. Öznitelik seçimini ve hiperparametre ayarını birlikte nested CV'ye alan bir çalışma yoktur; en az üçünde seçim kısmen ya da tamamen CV dışında yapılmıştır. Sınıflar dengesiz olduğu halde çoğu yalnızca doğruluk raporlar. Seçim yanlılığını düzelten çalışmalarda~\cite{ambroise2002,diaz2006} hata \%5--7,5 düzeyine çıkar. Bulgularını farklı platformda üretilmiş bağımsız bir veri setinde sınayan bir çalışma da yoktur; Golub'un test seti bile aynı yongadan gelir. Bu çalışma bu boşlukları sızıntısız nested CV, dengeli metrikler ve iki ayrı dış veri setiyle kapatmayı hedefler.
 
 % =====================================================================
 \section{Veri Setleri}  % ~0,75 sayfa
