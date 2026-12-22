@@ -140,16 +140,13 @@ class TestThresholdShift(unittest.TestCase):
         self.assertLess(((pred == 1) & (y == 0)).sum(), 5)
         self.assertAlmostEqual(prior, 0.2, delta=0.05)
 
-    def test_as1_detects_mean_below_one(self):
+    def test_as1_counts_errors(self):
         import pandas as pd
         from src.threshold_shift import as1_test
-        f = pd.DataFrame({"method": ["A"] * 25, "balanced_accuracy": np.r_[np.ones(5), np.full(20, 0.9)],
-                          "n_train": 57, "n_test": 15})
+        f = pd.DataFrame({"method": ["A"] * 3, "balanced_accuracy": [1.0, 0.95, 0.861],
+                          "tn": [10, 9, 8], "fp": [0, 1, 1], "fn": [0, 0, 1], "tp": [5, 5, 5]})
         r = as1_test(f).iloc[0]
-        self.assertAlmostEqual(r["mean"], 0.92)
-        self.assertLess(r["p_one_sided"], 0.05)
-        self.assertEqual(r["folds_at_1"], 5)
-
+        self.assertEqual((r["errors"], r["n_pred"], r["folds_at_1"]), (3, 45, 1))
 
 if __name__ == "__main__":
     unittest.main()

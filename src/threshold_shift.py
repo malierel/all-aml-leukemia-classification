@@ -1,8 +1,10 @@
 """AS1 testi ve aktarımda etiketsiz eşik kalibrasyonu.
 
-1) AS1: "Nested CV dengeli doğruluğu %100'den anlamlı ölçüde düşük mü?"
-   Tek örneklem Nadeau–Bengio düzeltmeli t: H0 ortalama = 1. Katlar örtüştüğü için düz t yerine bunu
-   kullanıyoruz; raporda verdiğimiz Gİ'lerle aynı varyans düzeltmesi.
+1) AS1: "Nested CV performansı %100'e ulaşıyor mu?" Bunu betimsel olarak yanıtlıyoruz: her yöntemin 25 dış
+   kattaki toplam hatası (72 hasta × 5 seed = 360 tahmin) ve BalAcc'nin 1,0 olduğu kat sayısı.
+   Not: İlk sürümde H0: ortalama = 1 için düzeltmeli t-testi vardı. Hakem denetiminde bunun geçersiz olduğu
+   görüldü: 1, BalAcc'nin üst sınırı; gerçek değer 1 olsaydı hiç hata görülmezdi ve H0 altında varyans 0 olurdu.
+   Bu yüzden test kaldırıldı.
 
 2) Eşik kayması: Aktarımda AUC 0,99'un üstündeyken özgüllük düşük kalıyordu. Sıralama doğruysa sorun
    karar eşiğinde olmalı. Bunu sınamak için eşiği hedef setin kendi skorlarından, ETİKETE BAKMADAN
@@ -12,25 +14,18 @@
 """
 import numpy as np
 import pandas as pd
-from scipy import stats
 from sklearn.metrics import balanced_accuracy_score, recall_score
 from sklearn.mixture import GaussianMixture
 
 from src.config import SEED
 
 
-def as1_test(folds: pd.DataFrame, metric: str = "balanced_accuracy") -> pd.DataFrame:
-    """Her yöntem için düzeltmeli tek örneklem t (H0: ortalama = 1) ve kırpılmamış %95 Gİ."""
+def as1_test(folds: pd.DataFrame) -> pd.DataFrame:
+    """Her yöntem için nested CV'de toplam yanlış tahmin (FP + FN), toplam tahmin ve BalAcc'si 1,0 olan kat sayısı."""
     rows = []
     for m, g in folds.groupby("method", sort=False):
-        s = g[metric].dropna().values
-        J, ntr, nte = len(s), g.n_train.iloc[0], g.n_test.iloc[0]
-        se = np.sqrt(s.var(ddof=1) * (1 / J + nte / ntr))
-        t = (s.mean() - 1) / se
-        half = stats.t.ppf(0.975, J - 1) * se
-        rows.append({"method": m, "mean": s.mean(), "lo": s.mean() - half, "hi": s.mean() + half,
-                     "t": t, "p_one_sided": stats.t.cdf(t, J - 1),
-                     "folds_at_1": int((s >= 1 - 1e-12).sum()), "n_folds": J})
+        rows.append({"method": m, "errors": int((g.fp + g.fn).sum()), "n_pred": int((g.tn + g.fp + g.fn + g.tp).sum()),
+                     "folds_at_1": int((g.balanced_accuracy >= 1 - 1e-12).sum()), "n_folds": len(g)})
     return pd.DataFrame(rows)
 
 

@@ -347,14 +347,12 @@ def section_interpret(lc, stab, n_folds, imp, desc):
 def section_as1_threshold(nested_all, transfer_preds):
     """20. bölüm: AS1'in istatistiksel cevabı ve aktarımda etiketsiz eşik kalibrasyonu."""
     a = as1_test(nested_all)
-    holm = multipletests(a.p_one_sided, method="holm")[1]
-    lines = ["## 20. AS1 testi ve aktarımda etiketsiz eşik kalibrasyonu", "",
-             "### 20a. Golub nested BalAcc %100'den anlamlı ölçüde düşük mü? (tek örneklem düzeltmeli t, H0: ort. = 1)", "",
-             "| Yöntem | Ortalama | %95 Gİ (kırpılmamış) | Tek yönlü p | Holm p | 1,0 olan kat |", "|---|---|---|---|---|---|"]
-    for (_, r), h in zip(a.iterrows(), holm):
-        lines.append(f"| {r.method} | {tr_num(r['mean'])} | [{tr_num(r.lo)}–{tr_num(r.hi)}] | {p_fmt(r.p_one_sided)} | "
-                     f"{p_fmt(h)} | {r.folds_at_1}/{r.n_folds} |")
-    lines += ["", "Nadeau–Bengio düzeltmeli varyansla; `src/threshold_shift.py::as1_test`.", "",
+    lines = ["## 20. AS1 (betimsel) ve aktarımda etiketsiz eşik kalibrasyonu", "",
+             "### 20a. Golub nested CV'de %100'e ulaşıldı mı? (72 hasta × 5 seed = 360 tahmin)", "",
+             "| Yöntem | Yanlış tahmin / toplam | BalAcc'si 1,0 olan kat |", "|---|---|---|"]
+    for _, r in a.iterrows():
+        lines.append(f"| {r.method} | {r.errors} / {r.n_pred} | {r.folds_at_1}/{r.n_folds} |")
+    lines += ["", "İlk sürümdeki H0: ort. = 1 t-testi kaldırıldı (1 üst sınır; H0 altında varyans 0). `src/threshold_shift.py::as1_test`.", "",
               "### 20b. Etiketsiz eşik: hedef skorlarına 2 bileşenli GMM (yalnız z-skorlu aktarım, 5 seed ortalaması)", "",
               "Eşik hedefin kendi skorlarından etiket kullanmadan seçilir; etiketler yalnız ölçümde kullanılır. "
               "Yöntem sonuçlardan önce seçildi ve bütün yön ve yöntemlere aynen uygulandı.", "",

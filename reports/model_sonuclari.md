@@ -772,19 +772,19 @@ En sık seçilen ayarlar (seçilme sayısı):
 
 Üretilen dosyalar: `figures/fig23_gse7186_cv_kutu.pdf`, `figures/fig24_gse7186_roc_pr.pdf`, `figures/fig25_gse7186_karisiklik.pdf`, `figures/fig23_gse7186_cv_kutu_en.pdf`, `figures/fig24_gse7186_roc_pr_en.pdf`, `figures/fig25_gse7186_karisiklik_en.pdf`
 
-## 20. AS1 testi ve aktarımda etiketsiz eşik kalibrasyonu
+## 20. AS1 (betimsel) ve aktarımda etiketsiz eşik kalibrasyonu
 
-### 20a. Golub nested BalAcc %100'den anlamlı ölçüde düşük mü? (tek örneklem düzeltmeli t, H0: ort. = 1)
+### 20a. Golub nested CV'de %100'e ulaşıldı mı? (72 hasta × 5 seed = 360 tahmin)
 
-| Yöntem | Ortalama | %95 Gİ (kırpılmamış) | Tek yönlü p | Holm p | 1,0 olan kat |
-|---|---|---|---|---|---|
-| ElasticNet-LR | 0,955 | [0,884–1,026] | 0,100 | 0,280 | 13/25 |
-| SVM | 0,961 | [0,916–1,005] | 0,041 | 0,207 | 11/25 |
-| RandomForest | 0,945 | [0,862–1,028] | 0,093 | 0,280 | 14/25 |
-| MLP | 0,954 | [0,897–1,011] | 0,054 | 0,217 | 11/25 |
-| TabPFN | 0,959 | [0,892–1,026] | 0,107 | 0,280 | 14/25 |
+| Yöntem | Yanlış tahmin / toplam | BalAcc'si 1,0 olan kat |
+|---|---|---|
+| ElasticNet-LR | 15 / 360 | 13/25 |
+| SVM | 14 / 360 | 11/25 |
+| RandomForest | 15 / 360 | 14/25 |
+| MLP | 17 / 360 | 11/25 |
+| TabPFN | 14 / 360 | 14/25 |
 
-Nadeau–Bengio düzeltmeli varyansla; `src/threshold_shift.py::as1_test`.
+İlk sürümdeki H0: ort. = 1 t-testi kaldırıldı (1 üst sınır; H0 altında varyans 0). `src/threshold_shift.py::as1_test`.
 
 ### 20b. Etiketsiz eşik: hedef skorlarına 2 bileşenli GMM (yalnız z-skorlu aktarım, 5 seed ortalaması)
 
